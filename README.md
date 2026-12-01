@@ -278,6 +278,13 @@ In the interest of supporting both of these, v0.11 introduces resolvers.
 Currently [Node] and [webpack] resolution have been implemented, but the
 resolvers are just npm packages, so [third party packages are supported](https://github.com/import-js/eslint-plugin-import/wiki/Resolvers) (and encouraged!).
 
+The following table lists the currently documented resolvers and their npm packages:
+
+| Module system | Resolver package |
+| --- | --- |
+| Node.js | [eslint-import-resolver-node](https://www.npmjs.com/package/eslint-import-resolver-node) |
+| Webpack | [eslint-import-resolver-webpack](https://www.npmjs.com/package/eslint-import-resolver-webpack) |
+
 You can reference resolvers in several ways (in order of precedence):
 
  - as a conventional `eslint-import-resolver` name, like `eslint-import-resolver-foo`:
