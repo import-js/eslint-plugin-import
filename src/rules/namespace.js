@@ -43,6 +43,20 @@ function processBodyStatement(context, namespaces, declaration) {
   });
 }
 
+function isTypeOnlyHeritage(node) {
+  let expression = node;
+  while (expression.parent.type === 'MemberExpression' && expression.parent.object === expression) {
+    expression = expression.parent;
+  }
+
+  const { parent } = expression;
+  if (parent.type === 'TSInterfaceHeritage' || parent.type === 'TSClassImplements') { return true; }
+  // Older TypeScript parsers use the same node for both heritage clauses.
+  return parent.type === 'TSExpressionWithTypeArguments'
+    && (parent.parent.type === 'TSInterfaceDeclaration'
+      || parent.parent.implements && parent.parent.implements.indexOf(parent) !== -1);
+}
+
 module.exports = {
   meta: {
     type: 'problem',
@@ -111,6 +125,7 @@ module.exports = {
         if (dereference.object.type !== 'Identifier') { return; }
         if (!namespaces.has(dereference.object.name)) { return; }
         if (declaredScope(context, dereference.object.name, dereference) !== 'module') { return; }
+        if (isTypeOnlyHeritage(dereference)) { return; }
 
         if (dereference.parent.type === 'AssignmentExpression' && dereference.parent.left === dereference) {
           context.report(

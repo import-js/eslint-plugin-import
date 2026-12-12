@@ -12,6 +12,8 @@ Also, will report for computed references (i.e. `foo["bar"]()`).
 
 Reports on assignment to a member of an imported namespace.
 
+TypeScript interface `extends` and class `implements` clauses are not checked because they reference types, not runtime exports. Class `extends` expressions are still checked.
+
 Note: for packages, the plugin will find exported names
 from [`jsnext:main`], if present in `package.json`.
 Redux's npm module includes this key, and thereby is lintable, for example.
