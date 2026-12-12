@@ -25,5 +25,6 @@ const unambiguousNodeType = /^(?:(?:Exp|Imp)ort.*Declaration|TSExportAssignment)
  * @type {import('./unambiguous').isModule}
  */
 exports.isModule = function isUnambiguousModule(ast) {
-  return ast.body && ast.body.some((node) => unambiguousNodeType.test(node.type));
+  return ast.body && ast.body.some((node) => unambiguousNodeType.test(node.type)
+    || node.type === 'TSImportEqualsDeclaration' && node.isExport);
 };
