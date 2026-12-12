@@ -259,14 +259,16 @@ const valid = [
 ];
 
 const invalid = [].concat(
-  ...getTSParsers().map((parser) => test({
-    code: "import * as Library from './namespace-types'; class Runtime extends Library.Options {}",
-    parser,
-    settings: {
-      'import/parsers': { [parser]: ['.ts'] },
-    },
+  test({
+    code: "import * as Library from './namespace-types.js'; Library.Options;",
     errors: [error('Options', 'Library')],
-  })),
+  }),
+  // Legacy ESLint resolves the scope of a class heritage expression differently.
+  ...flatMap(getTSParsers(), (parser) => testVersion('>= 8', () => ({
+    code: "import * as Library from './namespace-types.js'; class Runtime extends Library.Options {}",
+    parser,
+    errors: [error('Options', 'Library')],
+  }))),
 
   test({ code: "import * as names from './named-exports'; console.log(names.c)",
     errors: [error('c', 'names')] }),
