@@ -14,6 +14,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 - export a top-level `meta` object, matching the declared types, and strengthen the type tests ([#3169], thanks [@ljharb])
 
 ### Fixed
+- [`namespace`]: skip type-only TypeScript heritage references ([#3019], thanks [@berktugates])
 - [`no-duplicates`]: fix `prefer-inline` autofix producing invalid syntax when an identifier named `from` is imported ([#3236], thanks [@DukeDeSouth] [@Quantaly])
 - [`no-duplicates`]: avoid false positives for TypeScript namespace and default type imports that cannot be merged ([#3195], thanks [@sjh9714] [@robyoder])
 - ExportMap: resolve export * as ns re-exports under modern parsers ([#3250], thanks [@rasmi] [@JounQin] [@butterybread])
@@ -2168,3 +2169,6 @@ for info on changes for earlier releases.
 [@yp]: https://github.com/yp
 [@Zamiell]: https://github.com/Zamiell
 [@zloirock]: https://github.com/zloirock
+
+[#3019]: https://github.com/import-js/eslint-plugin-import/issues/3019
+[@berktugates]: https://github.com/berktugates

@@ -43,6 +43,16 @@ function processBodyStatement(context, namespaces, declaration) {
   });
 }
 
+function isTypeOnlyHeritage(node) {
+  let expression = node;
+  while (expression.parent.type === 'MemberExpression' && expression.parent.object === expression) {
+    expression = expression.parent;
+  }
+
+  const { parent } = expression;
+  return parent.type === 'TSInterfaceHeritage' || parent.type === 'TSClassImplements';
+}
+
 module.exports = {
   meta: {
     type: 'problem',
@@ -111,6 +121,7 @@ module.exports = {
         if (dereference.object.type !== 'Identifier') { return; }
         if (!namespaces.has(dereference.object.name)) { return; }
         if (declaredScope(context, dereference.object.name, dereference) !== 'module') { return; }
+        if (isTypeOnlyHeritage(dereference)) { return; }
 
         if (dereference.parent.type === 'AssignmentExpression' && dereference.parent.left === dereference) {
           context.report(

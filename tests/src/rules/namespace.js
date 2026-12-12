@@ -144,6 +144,18 @@ const valid = [
 
   // Typescript
   ...flatMap(getTSParsers(), (parser) => [].concat(
+    test({
+      code: `
+        import * as Library from './namespace-types';
+        interface Extended extends Library.Options {}
+        class Implementation implements Library.Types.Options {}
+      `,
+      parser,
+      settings: {
+        'import/parsers': { [parser]: ['.ts'] },
+      },
+    }),
+
     // @typescript-eslint/parser v8 changed how dotted namespace declarations are resolved;
     // gate on the *current* parser (TS_OLD predates @typescript-eslint and still resolves these)
     parser === parsers.TS_NEW && typescriptEslintParserSatisfies('>= 8') ? [] : test({
@@ -247,6 +259,17 @@ const valid = [
 ];
 
 const invalid = [].concat(
+  test({
+    code: "import * as Library from './namespace-types.js'; Library.Options;",
+    errors: [error('Options', 'Library')],
+  }),
+  // Legacy ESLint resolves the scope of a class heritage expression differently.
+  ...flatMap(getTSParsers(), (parser) => testVersion('>= 8', () => ({
+    code: "import * as Library from './namespace-types.js'; class Runtime extends Library.Options {}",
+    parser,
+    errors: [error('Options', 'Library')],
+  }))),
+
   test({ code: "import * as names from './named-exports'; console.log(names.c)",
     errors: [error('c', 'names')] }),
 
