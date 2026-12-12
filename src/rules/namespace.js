@@ -50,11 +50,7 @@ function isTypeOnlyHeritage(node) {
   }
 
   const { parent } = expression;
-  if (parent.type === 'TSInterfaceHeritage' || parent.type === 'TSClassImplements') { return true; }
-  // Older TypeScript parsers use the same node for both heritage clauses.
-  return parent.type === 'TSExpressionWithTypeArguments'
-    && (parent.parent.type === 'TSInterfaceDeclaration'
-      || parent.parent.implements && parent.parent.implements.indexOf(parent) !== -1);
+  return parent.type === 'TSInterfaceHeritage' || parent.type === 'TSClassImplements';
 }
 
 module.exports = {
