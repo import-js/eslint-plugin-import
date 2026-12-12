@@ -1,6 +1,6 @@
 import minimatch from 'minimatch';
 import path from 'path';
-import { getPhysicalFilename, getSourceCode } from 'eslint-module-utils/contextCompat';
+import { getPhysicalFilename, getScope } from 'eslint-module-utils/contextCompat';
 import pkgUp from 'eslint-module-utils/pkgUp';
 
 function getEntryPoint(context) {
@@ -14,15 +14,24 @@ function getEntryPoint(context) {
   }
 }
 
-function findScope(context, identifier) {
-  const { scopeManager } = getSourceCode(context);
+function isLocalReference(context, identifier) {
+  for (let scope = getScope(context, identifier); scope; scope = scope.upper) {
+    const variable = scope.set.get(identifier.name);
+    // TypeScript type declarations don't shadow value references.
+    if (!variable || variable.isValueVariable === false) { continue; }
 
-  return scopeManager && scopeManager.scopes.slice().reverse().find((scope) => scope.variables.some((variable) => variable.identifiers.some((node) => node.name === identifier)));
-}
+    // A default parameter can't see declarations in the function body.
+    // ESLint < 5 may resolve it to a variable declared there anyway.
+    const body = scope.type === 'function' && scope.block.body;
+    if (body && body.range && identifier.range[0] < body.range[0]
+      && variable.defs.every((def) => def.name.range[0] >= body.range[0])) {
+      continue;
+    }
 
-function findDefinition(objectScope, identifier) {
-  const variable = objectScope.variables.find((variable) => variable.name === identifier);
-  return variable.defs.find((def) => def.name.name === identifier);
+    // Configured globals have no definitions in this file.
+    return variable.defs.length > 0;
+  }
+  return false;
 }
 
 module.exports = {
@@ -51,17 +60,15 @@ module.exports = {
     let alreadyReported = false;
 
     function report(node) {
+      const { object } = node;
+      if (object.type !== 'Identifier' || !(/^(module|exports)$/).test(object.name)) { return; }
+      if (isLocalReference(context, object)) { return; }
+
       const fileName = getPhysicalFilename(context);
       const isEntryPoint = entryPoint === fileName;
-      const isIdentifier = node.object.type === 'Identifier';
-      const hasKeywords = (/^(module|exports)$/).test(node.object.name);
-      const objectScope = hasKeywords && findScope(context, node.object.name);
-      const variableDefinition = objectScope && findDefinition(objectScope, node.object.name);
-      const isImportBinding = variableDefinition && variableDefinition.type === 'ImportBinding';
-      const hasCJSExportReference = hasKeywords && (!objectScope || objectScope.type === 'module');
       const isException = !!options.exceptions && options.exceptions.some((glob) => minimatch(fileName, glob));
 
-      if (isIdentifier && hasCJSExportReference && !isEntryPoint && !isException && !isImportBinding) {
+      if (!isEntryPoint && !isException) {
         importDeclarations.forEach((importDeclaration) => {
           context.report({
             node: importDeclaration,

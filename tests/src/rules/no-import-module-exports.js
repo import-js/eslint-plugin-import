@@ -1,7 +1,7 @@
 import path from 'path';
 import { RuleTester } from '../rule-tester';
 
-import { eslintVersionSatisfies, test, testVersion } from '../utils';
+import { eslintVersionSatisfies, parsers, test, testVersion } from '../utils';
 
 const ruleTester = new RuleTester({
   parserOptions: { ecmaVersion: 6, sourceType: 'module' },
@@ -45,6 +45,39 @@ ruleTester.run('no-import-module-exports', rule, {
         module.skip('A test', function () {})
       `,
     }) : [],
+    test({
+      code: `
+        import 'something'
+        export const module = {}
+        module.foo = 42
+      `,
+    }),
+    test({
+      code: `
+        import thing from 'other-thing'
+        const exports = {}
+        function publish() {
+          exports.foo = thing
+          exports.bar = thing
+        }
+      `,
+    }),
+    test({
+      code: `
+        import 'something'
+        function wrap(value = module) {
+          const module = {}
+          module.exports = value
+          return module
+        }
+      `,
+    }),
+    test({
+      code: `
+        import 'something'
+        function wrap(module, value = module.exports) { return value }
+      `,
+    }),
     test({
       code: `
         import foo from 'path';
@@ -121,6 +154,41 @@ ruleTester.run('no-import-module-exports', rule, {
     })) || [],
   ),
   invalid: [
+    test({
+      code: `
+        import 'something'
+        function wrap(value = module.exports) {
+          const module = {}
+          return module
+        }
+      `,
+      errors: [error],
+    }),
+    test({
+      parser: parsers.TS_NEW,
+      code: `
+        import thing from 'other-thing'
+        interface module { foo: string }
+        module.exports = thing
+      `,
+      errors: [error],
+    }),
+    test({
+      code: `
+        import thing from 'other-thing'
+        function unrelated(module) { return module }
+        module.exports = thing
+      `,
+      errors: [error],
+    }),
+    test({
+      code: `
+        /* global exports */
+        import thing from 'other-thing'
+        exports.foo = thing
+      `,
+      errors: [error],
+    }),
     test({
       code: `
         import { stuff } from 'starwars'
