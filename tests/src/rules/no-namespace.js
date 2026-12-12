@@ -116,6 +116,19 @@ const FIX_TESTS = semver.satisfies(eslintPkg.version, '>5.0.0') ? [
       message: ERROR_MESSAGE,
     }],
   })),
+  // a computed key reads a member chosen at runtime, so there is no fix
+  test(withoutAutofixOutput({
+    code: `
+      import * as ns from './foo';
+      const key = 'a';
+      florp(ns[key], ns.a);
+    `.trim(),
+    errors: [{
+      line: 1,
+      column: 8,
+      message: ERROR_MESSAGE,
+    }],
+  })),
 ] : [];
 
 ruleTester.run('no-namespace', require('rules/no-namespace'), {

@@ -10,12 +10,14 @@ import docsUrl from '../docsUrl';
 
 /**
  * @param {MemberExpression} memberExpression
- * @returns {string} the name of the member in the object expression, e.g. the `x` in `namespace.x`
+ * @returns {string|undefined} the name of the member in the object expression, e.g. the `x` in
+ * `namespace.x` or `namespace['x']`, or `undefined` for a computed key such as `namespace[x]`
  */
 function getMemberPropertyName(memberExpression) {
-  return memberExpression.property.type === 'Identifier'
-    ? memberExpression.property.name
-    : memberExpression.property.value;
+  if (!memberExpression.computed) {
+    return memberExpression.property.name;
+  }
+  return memberExpression.property.type === 'Literal' ? memberExpression.property.value : undefined;
 }
 
 const IDENTIFIER_NAME = /^[$A-Z_a-z][$\w]*$/;
@@ -98,11 +100,11 @@ function usesNamespaceAsObject(namespaceIdentifiers) {
     const parent = identifier.parent;
 
     // `namespace.x` or `namespace['x']`, where `x` can be written as an
-    // imported name: `namespace['my-key']` has no named import equivalent
+    // imported name: `namespace['my-key']` has no named import equivalent,
+    // and `namespace[key]` reads a member chosen at runtime
     return (
       parent
       && parent.type === 'MemberExpression'
-      && (parent.property.type === 'Identifier' || parent.property.type === 'Literal')
       && isIdentifierName(getMemberPropertyName(parent))
     );
   });

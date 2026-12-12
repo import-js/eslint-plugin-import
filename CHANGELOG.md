@@ -28,7 +28,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 - [`no-unresolved`], [`no-useless-path-segments`]: handle template literal requires ([#3276], thanks [@pratyushsinghal7])
 - [types] remove `stage-0` from the `flatConfigs` types, since it does not exist at runtime, and add type tests for the plugin's exports ([#3169], thanks [@KAMRONBEK])
 - [`newline-after-import`]: skip comment checks between imports ([#3282], thanks [@raisulchowdhury])
-- [`no-namespace`]: do not autofix to invalid named imports for `default`, reserved words, or non-identifier keys ([#3317], thanks [@Eliot5566])
+- [`no-namespace`]: do not autofix to invalid named imports for `default`, reserved words, non-identifier keys, or computed keys ([#3317], thanks [@Eliot5566])
 
 ### Changed
 - [Refactor] [`order`]: extract the ESLint 10 token/comment compatibility shims into a reusable `getTokenOrComment` util ([#3230], thanks [@captaindonald])
