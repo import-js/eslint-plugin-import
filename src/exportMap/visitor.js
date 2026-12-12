@@ -118,6 +118,7 @@ export default class ImportExportVisitorBuilder {
             case 'TSInterfaceDeclaration':
             case 'TSAbstractClassDeclaration':
             case 'TSModuleDeclaration':
+            case 'TSImportEqualsDeclaration':
               this.exportMap.namespace.set(
                 astNode.declaration.id.name,
                 captureDoc(this.source, this.docStyleParsers, astNode, ...decorators.slice(0, 1)),
@@ -135,6 +136,12 @@ export default class ImportExportVisitorBuilder {
           }
         }
         astNode.specifiers.forEach((s) => processSpecifier(s, astNode, this.exportMap, this.namespace));
+      },
+      TSImportEqualsDeclaration() {
+        // Older TypeScript parsers use a flag instead of an ExportNamedDeclaration wrapper.
+        if (astNode.isExport) {
+          this.exportMap.namespace.set(astNode.id.name, captureDoc(this.source, this.docStyleParsers, astNode));
+        }
       },
       TSExportAssignment: () => this.typeScriptExport(astNode),
       ...this.isEsModuleInteropTrue && { TSNamespaceExportDeclaration: () => this.typeScriptExport(astNode) },

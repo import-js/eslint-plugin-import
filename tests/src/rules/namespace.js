@@ -144,6 +144,15 @@ const valid = [
 
   // Typescript
   ...flatMap(getTSParsers(), (parser) => [].concat(
+    test({
+      code: "import * as Aliases from './typescript-export-import'; Aliases.ExportedAlias();",
+      parser,
+      settings: {
+        'import/parsers': { [parser]: ['.ts'] },
+        'import/resolver': { 'eslint-import-resolver-typescript': true },
+      },
+    }),
+
     // @typescript-eslint/parser v8 changed how dotted namespace declarations are resolved;
     // gate on the *current* parser (TS_OLD predates @typescript-eslint and still resolves these)
     parser === parsers.TS_NEW && typescriptEslintParserSatisfies('>= 8') ? [] : test({

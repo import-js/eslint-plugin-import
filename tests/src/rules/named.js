@@ -385,6 +385,16 @@ context('TypeScript', function () {
 
     let valid = [
       test({
+        code: "import { ExportedAlias } from './typescript-export-import'",
+        parser,
+        settings,
+      }),
+      test({
+        code: "import { ExportedAlias } from './typescript-export-import-only'",
+        parser,
+        settings,
+      }),
+      test({
         code: `import x from './typescript-export-assign-object'`,
         parser,
         parserOptions: {
@@ -394,6 +404,18 @@ context('TypeScript', function () {
       }),
     ];
     const invalid = [
+      test({
+        code: "import { LocalOnly } from './typescript-export-import'",
+        parser,
+        settings,
+        errors: [error('LocalOnly', './typescript-export-import')],
+      }),
+      test({
+        code: "import { Missing } from './typescript-export-import-only'",
+        parser,
+        settings,
+        errors: [error('Missing', './typescript-export-import-only')],
+      }),
       // TODO: uncomment this test
       // test({
       //   code: `import {a} from './export-star-3/b';`,
