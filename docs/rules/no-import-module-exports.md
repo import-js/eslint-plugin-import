@@ -57,6 +57,11 @@ Given the following package.json:
 import thing from 'other-thing'
 export default thing
 
+// This reference resolves to the local variable.
+import 'something'
+export const module = {}
+module.foo = 42
+
 const thing = require('thing')
 module.exports = thing
 
