@@ -247,6 +247,9 @@ const valid = [
 ];
 
 const invalid = [].concat(
+  test({ code: "import * as names from './export-after-block-comment'; console.log(names.hello, names.helo)",
+    errors: [error('helo', 'names')] }),
+
   test({ code: "import * as names from './named-exports'; console.log(names.c)",
     errors: [error('c', 'names')] }),
 
