@@ -15,6 +15,14 @@ const ruleTester = new RuleTester();
 ruleTester.run('newline-after-import', require('rules/newline-after-import'), {
   valid: [].concat(
     `var path = require('path');\nvar foo = require('foo');\n`,
+    {
+      code: "var path = require('path');\nvar foo = require(`./foo`);\n\nfoo();",
+      parserOptions: { ecmaVersion: 6 },
+    },
+    {
+      code: 'var foo = require(`./${name}`);\nfoo();',
+      parserOptions: { ecmaVersion: 6 },
+    },
     `require('foo');`,
     `switch ('foo') { case 'bar': require('baz'); }`,
     {
@@ -594,6 +602,16 @@ ruleTester.run('newline-after-import', require('rules/newline-after-import'), {
           message: REQUIRE_ERROR_MESSAGE,
         }],
       parserOptions: { ecmaVersion: 2015, sourceType: 'module' },
+    },
+    {
+      code: 'var foo = require(`./foo`);\nfoo();',
+      output: 'var foo = require(`./foo`);\n\nfoo();',
+      errors: [{
+        line: 1,
+        column: 1,
+        message: REQUIRE_ERROR_MESSAGE,
+      }],
+      parserOptions: { ecmaVersion: 6 },
     },
     {
       code: `var path = require('path');\nvar foo = require('foo');\nvar bar = 42;`,

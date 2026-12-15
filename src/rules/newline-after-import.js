@@ -4,8 +4,8 @@
  */
 
 import { getPhysicalFilename, getScope } from 'eslint-module-utils/contextCompat';
+import moduleVisitor from 'eslint-module-utils/moduleVisitor';
 
-import isStaticRequire from '../core/staticRequire';
 import docsUrl from '../docsUrl';
 
 import debug from 'debug';
@@ -202,11 +202,14 @@ module.exports = {
     return {
       ImportDeclaration: checkImport,
       TSImportEqualsDeclaration: checkImport,
-      CallExpression(node) {
-        if (isStaticRequire(node) && level === 0) {
-          requireCalls.push(node);
-        }
-      },
+      ...moduleVisitor(
+        (source, node) => {
+          if (level === 0) {
+            requireCalls.push(node);
+          }
+        },
+        { commonjs: true, esmodule: false },
+      ),
       'Program:exit'(node) {
         log('exit processing for', getPhysicalFilename(context));
         const scopeBody = getScopeBody(getScope(context, node));
