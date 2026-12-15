@@ -8,6 +8,8 @@ Enforces having one or more empty lines after the last top-level import statemen
 
 ## Rule Details
 
+For `require()` calls, the rule recognizes string literals and template literals without substitutions.
+
 This rule supports the following options:
 
  - `count` which sets the number of newlines that are enforced after the last top-level import statement or require call. This option defaults to `1`.
