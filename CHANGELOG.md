@@ -28,7 +28,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 - [`no-unresolved`], [`no-useless-path-segments`]: handle template literal requires ([#3276], thanks [@pratyushsinghal7])
 - [types] remove `stage-0` from the `flatConfigs` types, since it does not exist at runtime, and add type tests for the plugin's exports ([#3169], thanks [@KAMRONBEK])
 - [`newline-after-import`]: skip comment checks between imports ([#3282], thanks [@raisulchowdhury])
-- [`newline-after-import`]: recognize `require` calls with template literals without substitutions ([#1614], thanks [@yxshee])
+- [`newline-after-import`]: recognize `require` calls with template literals without substitutions ([#3325], thanks [@yxshee])
 
 ### Changed
 - [Refactor] [`order`]: extract the ESLint 10 token/comment compatibility shims into a reusable `getTokenOrComment` util ([#3230], thanks [@captaindonald])
@@ -1214,6 +1214,7 @@ for info on changes for earlier releases.
 
 [`memo-parser`]: ./memo-parser/README.md
 
+[#3325]: https://github.com/import-js/eslint-plugin-import/pull/3325
 [#3284]: https://github.com/import-js/eslint-plugin-import/pull/3284
 [#3283]: https://github.com/import-js/eslint-plugin-import/pull/3283
 [#3282]: https://github.com/import-js/eslint-plugin-import/pull/3282
@@ -1662,7 +1663,6 @@ for info on changes for earlier releases.
 [#1635]: https://github.com/import-js/eslint-plugin-import/issues/1635
 [#1631]: https://github.com/import-js/eslint-plugin-import/issues/1631
 [#1616]: https://github.com/import-js/eslint-plugin-import/issues/1616
-[#1614]: https://github.com/import-js/eslint-plugin-import/issues/1614
 [#1613]: https://github.com/import-js/eslint-plugin-import/issues/1613
 [#1590]: https://github.com/import-js/eslint-plugin-import/issues/1590
 [#1589]: https://github.com/import-js/eslint-plugin-import/issues/1589
