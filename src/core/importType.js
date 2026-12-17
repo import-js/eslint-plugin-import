@@ -134,9 +134,9 @@ function isInExternalModuleFolder(name, context) {
   });
 }
 
-function typeTest(name, context, path) {
+function typeTest(name, context, path, { ignoreInternalRegex = false } = {}) {
   const { settings } = context;
-  if (isInternalRegexMatch(name, settings)) { return 'internal'; }
+  if (!ignoreInternalRegex && isInternalRegexMatch(name, settings)) { return 'internal'; }
   if (isAbsolute(name, settings, path)) { return 'absolute'; }
   if (isBuiltIn(name, settings, path)) { return 'builtin'; }
   if (isRelativeToParent(name, settings, path)) { return 'parent'; }
@@ -170,6 +170,6 @@ export function isScopedMain(name) {
   return name && scopedMainRegExp.test(name);
 }
 
-export default function resolveImportType(name, context) {
-  return typeTest(name, context, resolve(name, context));
+export default function resolveImportType(name, context, options) {
+  return typeTest(name, context, resolve(name, context), options);
 }

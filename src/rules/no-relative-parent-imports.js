@@ -24,7 +24,8 @@ module.exports = {
     function checkSourceValue(sourceNode, node, moduleSystem) {
       const depPath = sourceNode.value;
 
-      if (importType(depPath, context) === 'external') { // ignore packages
+      // A package grouped as internal is still a package for this rule.
+      if (importType(depPath, context, { ignoreInternalRegex: true }) === 'external') {
         return;
       }
 

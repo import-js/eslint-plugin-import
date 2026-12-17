@@ -7,10 +7,23 @@ const test = (def) => _test(Object.assign(def, {
   parser: parsers.BABEL_OLD,
 }));
 
+const workspace = {
+  filename: testFilePath('monorepo/packages/nested-package/index.js'),
+  settings: {
+    'import/resolver': { node: { paths: [testFilePath('monorepo/packages'), testFilePath('.')] } },
+    'import/internal-regex': '^internal-',
+    'import/external-module-folders': ['node_modules', 'packages'],
+  },
+};
+
 const ruleTester = new RuleTester();
 
 ruleTester.run('no-relative-parent-imports', rule, {
   valid: [
+    _test({
+      ...workspace,
+      code: 'import { foo } from "internal-utils"',
+    }),
     test({
       code: 'import foo from "./internal.js"',
     }),
@@ -53,6 +66,16 @@ ruleTester.run('no-relative-parent-imports', rule, {
   ],
 
   invalid: [
+    _test({
+      ...workspace,
+      code: 'import { foo } from "../internal-utils"',
+      errors: [{ message: /Relative imports from parent directories are not allowed/ }],
+    }),
+    _test({
+      ...workspace,
+      code: 'import "internal-modules/test.js"',
+      errors: [{ message: /Relative imports from parent directories are not allowed/ }],
+    }),
     test({
       code: 'import foo from "../plugin.js"',
       errors: [{

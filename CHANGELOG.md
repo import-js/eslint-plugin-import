@@ -28,6 +28,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 - [`no-unresolved`], [`no-useless-path-segments`]: handle template literal requires ([#3276], thanks [@pratyushsinghal7])
 - [types] remove `stage-0` from the `flatConfigs` types, since it does not exist at runtime, and add type tests for the plugin's exports ([#3169], thanks [@KAMRONBEK])
 - [`newline-after-import`]: skip comment checks between imports ([#3282], thanks [@raisulchowdhury])
+- [`no-relative-parent-imports`]: ignore package imports matched by `import/internal-regex` in external module folders ([#2139], thanks [@jpranincorin])
 
 ### Changed
 - [Refactor] [`order`]: extract the ESLint 10 token/comment compatibility shims into a reusable `getTokenOrComment` util ([#3230], thanks [@captaindonald])
@@ -1640,6 +1641,7 @@ for info on changes for earlier releases.
 [#2201]: https://github.com/import-js/eslint-plugin-import/issues/2201
 [#2199]: https://github.com/import-js/eslint-plugin-import/issues/2199
 [#2161]: https://github.com/import-js/eslint-plugin-import/issues/2161
+[#2139]: https://github.com/import-js/eslint-plugin-import/issues/2139
 [#2118]: https://github.com/import-js/eslint-plugin-import/issues/2118
 [#2067]: https://github.com/import-js/eslint-plugin-import/issues/2067
 [#2063]: https://github.com/import-js/eslint-plugin-import/issues/2063
@@ -1989,6 +1991,7 @@ for info on changes for earlier releases.
 [@josh]: https://github.com/josh
 [@joshuaobrien]: https://github.com/joshuaobrien
 [@JounQin]: https://github.com/JounQin
+[@jpranincorin]: https://github.com/jpranincorin
 [@jquense]: https://github.com/jquense
 [@jseminck]: https://github.com/jseminck
 [@julien1619]: https://github.com/julien1619
