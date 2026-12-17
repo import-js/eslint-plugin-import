@@ -21,15 +21,21 @@ module.exports = {
     const myPath = getPhysicalFilename(context);
     if (myPath === '<text>') { return {}; } // can't check a non-file
 
+    // A package grouped as internal is still a package for this rule.
+    const packageContext = context.settings['import/internal-regex']
+      ? Object.create(context, {
+        settings: { value: { ...context.settings, 'import/internal-regex': undefined } },
+      })
+      : context;
+
     function checkSourceValue(sourceNode, node, moduleSystem) {
       const depPath = sourceNode.value;
 
-      // A package grouped as internal is still a package for this rule.
-      if (importType(depPath, context, { ignoreInternalRegex: true }) === 'external') {
+      if (importType(depPath, packageContext) === 'external') { // ignore packages
         return;
       }
 
-      const absDepPath = resolve(depPath, context, moduleSystem);
+      const absDepPath = resolve(depPath, packageContext, moduleSystem);
 
       if (!absDepPath) { // unable to resolve path
         return;

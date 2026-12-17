@@ -66,6 +66,13 @@ ruleTester.run('no-relative-parent-imports', rule, {
   ],
 
   invalid: [
+    // Both the package check and path resolution must share one resolver error.
+    _test({
+      ...workspace,
+      settings: { ...workspace.settings, 'import/resolver': 'doesnt-exist' },
+      code: 'import "../internal-utils"',
+      errors: ['Resolve error: unable to load resolver "doesnt-exist".'],
+    }),
     _test({
       ...workspace,
       code: 'import { foo } from "../internal-utils"',
