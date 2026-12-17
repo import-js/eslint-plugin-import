@@ -69,12 +69,20 @@ ruleTester.run('no-relative-parent-imports', rule, {
     _test({
       ...workspace,
       code: 'import { foo } from "../internal-utils"',
-      errors: [{ message: /Relative imports from parent directories are not allowed/ }],
+      errors: [{
+        message: 'Relative imports from parent directories are not allowed. Please either pass what you\'re importing through at runtime (dependency injection), move `index.js` to same directory as `../internal-utils` or consider making `../internal-utils` a package.',
+        line: 1,
+        column: 21,
+      }],
     }),
     _test({
       ...workspace,
       code: 'import "internal-modules/test.js"',
-      errors: [{ message: /Relative imports from parent directories are not allowed/ }],
+      errors: [{
+        message: 'Relative imports from parent directories are not allowed. Please either pass what you\'re importing through at runtime (dependency injection), move `index.js` to same directory as `internal-modules/test.js` or consider making `internal-modules/test.js` a package.',
+        line: 1,
+        column: 8,
+      }],
     }),
     test({
       code: 'import foo from "../plugin.js"',
