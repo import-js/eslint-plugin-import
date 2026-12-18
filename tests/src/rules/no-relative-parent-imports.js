@@ -7,10 +7,23 @@ const test = (def) => _test(Object.assign(def, {
   parser: parsers.BABEL_OLD,
 }));
 
+const workspace = {
+  filename: testFilePath('monorepo/packages/nested-package/index.js'),
+  settings: {
+    'import/resolver': { node: { paths: [testFilePath('monorepo/packages'), testFilePath('.')] } },
+    'import/internal-regex': '^internal-',
+    'import/external-module-folders': ['node_modules', 'packages'],
+  },
+};
+
 const ruleTester = new RuleTester();
 
 ruleTester.run('no-relative-parent-imports', rule, {
   valid: [
+    _test({
+      ...workspace,
+      code: 'import { foo } from "internal-utils"',
+    }),
     test({
       code: 'import foo from "./internal.js"',
     }),
@@ -53,6 +66,31 @@ ruleTester.run('no-relative-parent-imports', rule, {
   ],
 
   invalid: [
+    // Both the package check and path resolution must share one resolver error.
+    _test({
+      ...workspace,
+      settings: { ...workspace.settings, 'import/resolver': 'doesnt-exist' },
+      code: 'import "../internal-utils"',
+      errors: ['Resolve error: unable to load resolver "doesnt-exist".'],
+    }),
+    _test({
+      ...workspace,
+      code: 'import { foo } from "../internal-utils"',
+      errors: [{
+        message: 'Relative imports from parent directories are not allowed. Please either pass what you\'re importing through at runtime (dependency injection), move `index.js` to same directory as `../internal-utils` or consider making `../internal-utils` a package.',
+        line: 1,
+        column: 21,
+      }],
+    }),
+    _test({
+      ...workspace,
+      code: 'import "internal-modules/test.js"',
+      errors: [{
+        message: 'Relative imports from parent directories are not allowed. Please either pass what you\'re importing through at runtime (dependency injection), move `index.js` to same directory as `internal-modules/test.js` or consider making `internal-modules/test.js` a package.',
+        line: 1,
+        column: 8,
+      }],
+    }),
     test({
       code: 'import foo from "../plugin.js"',
       errors: [{

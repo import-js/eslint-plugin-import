@@ -349,7 +349,8 @@ describe('dynamic imports', function () {
         parser: parsers.TS_NEW,
         options: [{
           unusedExports: true,
-          ignoreExports: ['**/magic/**'],
+          src: [testFilePath('./unused-modules-reexport-crash/src')],
+          ignoreExports: [testFilePath('./unused-modules-reexport-crash/src/magic/**')],
         }],
       }),
     ],
@@ -368,6 +369,12 @@ ruleTester.run('no-unused-modules', rule, {
     }),
   ],
   invalid: [
+    test({
+      options: [{ unusedExports: true, src: [testFilePath('./exports-missing.js')] }],
+      code: 'export { foo as bar } from "./does-not-exist"',
+      filename: testFilePath('./exports-missing.js'),
+      errors: [error(`exported declaration 'bar' not used within other modules`)],
+    }),
     test({
       options: unusedExportsOptions,
       code: `export { k } from '${testFilePath('./no-unused-modules/file-k.js')}'`,
