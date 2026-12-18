@@ -349,7 +349,8 @@ describe('dynamic imports', function () {
         parser: parsers.TS_NEW,
         options: [{
           unusedExports: true,
-          ignoreExports: ['**/magic/**'],
+          src: [testFilePath('./unused-modules-reexport-crash/src')],
+          ignoreExports: [testFilePath('./unused-modules-reexport-crash/src/magic/**')],
         }],
       }),
     ],
