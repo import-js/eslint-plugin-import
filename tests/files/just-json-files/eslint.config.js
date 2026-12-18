@@ -13,6 +13,7 @@ module.exports = [
         'import/no-unused-modules': [
           'error',
           {
+            'src': ['tests/files/just-json-files'],
             'missingExports': false,
             'unusedExports': true,
           },
