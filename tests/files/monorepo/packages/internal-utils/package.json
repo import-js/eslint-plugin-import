@@ -1,0 +1,5 @@
+{
+  "name": "internal-utils",
+  "module": "./dist/index.js",
+  "jsnext:main": "./src/utils.js"
+}

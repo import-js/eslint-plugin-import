@@ -370,6 +370,12 @@ ruleTester.run('no-unused-modules', rule, {
   ],
   invalid: [
     test({
+      options: [{ unusedExports: true, src: [testFilePath('./exports-missing.js')] }],
+      code: 'export { foo as bar } from "./does-not-exist"',
+      filename: testFilePath('./exports-missing.js'),
+      errors: [error(`exported declaration 'bar' not used within other modules`)],
+    }),
+    test({
       options: unusedExportsOptions,
       code: `export { k } from '${testFilePath('./no-unused-modules/file-k.js')}'`,
       filename: testFilePath('./no-unused-modules/file-j.js'),
