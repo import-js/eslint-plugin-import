@@ -493,12 +493,12 @@ module.exports = {
 
       // Namespace members are imported through the outermost exported namespace.
       // Check it once, even when it merges with a class or another namespace.
-      const owner = exportNode.parent.type === 'TSModuleBlock'
+      const owner = exportNode.parent && exportNode.parent.type === 'TSModuleBlock'
         && getAncestors(context, exportNode).find((ancestor) => ancestor.type === EXPORT_NAMED_DECLARATION
           && ancestor.parent.type === 'Program');
       const node = owner || exportNode;
       const exportedValue = owner ? owner.declaration.id.name : name;
-      if (node.parent.type === 'Program') {
+      if (node.parent && node.parent.type === 'Program') {
         const previous = checkedExports.get(exportedValue);
         if (previous && (owner || previous.type === TS_MODULE_DECLARATION)) {
           return;
