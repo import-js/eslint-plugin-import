@@ -14,6 +14,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 - export a top-level `meta` object, matching the declared types, and strengthen the type tests ([#3169], thanks [@ljharb])
 
 ### Fixed
+- [`no-unused-modules`]: avoid reporting members of exported TypeScript namespaces as unused module exports ([#2336], thanks [@Boulea7])
 - [`no-duplicates`]: fix `prefer-inline` autofix producing invalid syntax when an identifier named `from` is imported ([#3236], thanks [@DukeDeSouth] [@Quantaly])
 - [`no-duplicates`]: avoid false positives for TypeScript namespace and default type imports that cannot be merged ([#3195], thanks [@sjh9714] [@robyoder])
 - ExportMap: resolve export * as ns re-exports under modern parsers ([#3250], thanks [@rasmi] [@JounQin] [@butterybread])
@@ -1342,6 +1343,7 @@ for info on changes for earlier releases.
 [#2358]: https://github.com/import-js/eslint-plugin-import/pull/2358
 [#2341]: https://github.com/import-js/eslint-plugin-import/pull/2341
 [#2332]: https://github.com/import-js/eslint-plugin-import/pull/2332
+[#2336]: https://github.com/import-js/eslint-plugin-import/issues/2336
 [#2334]: https://github.com/import-js/eslint-plugin-import/pull/2334
 [#2330]: https://github.com/import-js/eslint-plugin-import/pull/2330
 [#2315]: https://github.com/import-js/eslint-plugin-import/pull/2315
@@ -1890,6 +1892,7 @@ for info on changes for earlier releases.
 [@Blasz]: https://github.com/Blasz
 [@bmish]: https://github.com/bmish
 [@borisyankov]: https://github.com/borisyankov
+[@Boulea7]: https://github.com/Boulea7
 [@bradennapier]: https://github.com/bradennapier
 [@bradzacher]: https://github.com/bradzacher
 [@brendo]: https://github.com/brendo

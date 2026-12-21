@@ -5,6 +5,7 @@
  */
 
 import {
+  getAncestors,
   getCWD,
   getPhysicalFilename,
 } from 'eslint-module-utils/contextCompat';
@@ -36,6 +37,7 @@ const OBJECT_PATTERN = 'ObjectPattern';
 const ARRAY_PATTERN = 'ArrayPattern';
 const TS_INTERFACE_DECLARATION = 'TSInterfaceDeclaration';
 const TS_TYPE_ALIAS_DECLARATION = 'TSTypeAliasDeclaration';
+const TS_MODULE_DECLARATION = 'TSModuleDeclaration';
 const TS_ENUM_DECLARATION = 'TSEnumDeclaration';
 const DEFAULT = 'default';
 
@@ -479,13 +481,29 @@ module.exports = {
       exportCount.set(IMPORT_NAMESPACE_SPECIFIER, namespaceImports);
     };
 
-    const checkUsage = (node, exportedValue, isTypeExport) => {
+    const checkedExports = new Map();
+    const checkUsage = (exportNode, name, isTypeExport) => {
       if (!unusedExports) {
         return;
       }
 
       if (isTypeExport && ignoreUnusedTypeExports) {
         return;
+      }
+
+      // Namespace members are imported through the outermost exported namespace.
+      // Check it once, even when it merges with a class or another namespace.
+      const owner = exportNode.parent.type === 'TSModuleBlock'
+        && getAncestors(context, exportNode).find((ancestor) => ancestor.type === EXPORT_NAMED_DECLARATION
+          && ancestor.parent.type === 'Program');
+      const node = owner || exportNode;
+      const exportedValue = owner ? owner.declaration.id.name : name;
+      if (node.parent.type === 'Program') {
+        const previous = checkedExports.get(exportedValue);
+        if (previous && (owner || previous.type === TS_MODULE_DECLARATION)) {
+          return;
+        }
+        checkedExports.set(exportedValue, node.declaration || node);
       }
 
       if (ignoredFiles.has(file)) {
@@ -585,6 +603,9 @@ module.exports = {
                 newExportIdentifiers.add(specifier.exported.name || specifier.exported.value);
               }
             });
+          }
+          if (declaration && declaration.type === TS_MODULE_DECLARATION) {
+            newExportIdentifiers.add(declaration.id.name);
           }
           forEachDeclarationIdentifier(declaration, (name) => {
             newExportIdentifiers.add(name);

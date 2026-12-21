@@ -1182,6 +1182,17 @@ context('TypeScript', function () {
       invalid: [].concat(
         test({
           options: unusedExportsTypescriptOptions,
+          code: fs.readFileSync(testFilePath('./no-unused-modules/typescript/namespace.ts'), 'utf8'),
+          parser,
+          filename: testFilePath('./no-unused-modules/typescript/namespace.ts'),
+          errors: [
+            { message: "exported declaration 'Point' not used within other modules", line: 6 },
+            { message: "exported declaration 'Unused' not used within other modules", line: 8 },
+            { message: "exported declaration 'Merged' not used within other modules", line: 15 },
+          ],
+        }),
+        test({
+          options: unusedExportsTypescriptOptions,
           code: `export const b = 2;`,
           parser,
           filename: testFilePath('./no-unused-modules/typescript/file-ts-b-unused.ts'),
@@ -1276,7 +1287,18 @@ describe('ignoreUnusedTypeExports', () => {
           ),
         }),
       ],
-      invalid: [],
+      invalid: [
+        test({
+          options: unusedExportsTypescriptIgnoreUnusedTypesOptions,
+          code: fs.readFileSync(testFilePath('./no-unused-modules/typescript/namespace.ts'), 'utf8'),
+          parser,
+          filename: testFilePath('./no-unused-modules/typescript/namespace.ts'),
+          errors: [
+            { message: "exported declaration 'Unused' not used within other modules", line: 11 },
+            { message: "exported declaration 'Merged' not used within other modules", line: 18 },
+          ],
+        }),
+      ],
     });
   });
 });
