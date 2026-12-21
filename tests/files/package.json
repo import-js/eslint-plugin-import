@@ -1,7 +1,7 @@
 {
   "dummy": true,
   "devDependencies": {
-    "glob": "1.0.0",
+    "glob": "14.0.6",
     "eslint": "2.x"
   },
   "peerDependencies": {
