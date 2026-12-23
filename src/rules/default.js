@@ -24,7 +24,7 @@ module.exports = {
 
       if (imports.errors.length) {
         imports.reportErrors(context, node);
-      } else if (imports.get('default') === undefined) {
+      } else if (imports.parseGoal !== 'ambiguous' && imports.get('default') === undefined) {
         context.report({
           node: defaultSpecifier,
           message: `No default export found in imported module "${node.source.value}".`,
