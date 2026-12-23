@@ -40,6 +40,17 @@ export function func() {
 export const str = 'foo'
 ```
 
+## Options
+
+Set `ignoreTypeExports` to `true` to keep explicitly exported types next to the code that uses them. The default is `false`. Value exports and mixed type/value exports still belong at the end of the file.
+
+```ts
+/* eslint import/exports-last: ["error", { "ignoreTypeExports": true }] */
+export type LabelProps = { text: string };
+const label = (props: LabelProps) => props.text;
+export { label };
+```
+
 ## When Not To Use It
 
 If you don't mind exports being sprinkled throughout a file, you may not want to enable this rule.
