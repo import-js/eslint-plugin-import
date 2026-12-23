@@ -109,10 +109,16 @@ ruleTester.run('prefer-default-export', rule, {
   invalid: [
     test({
       code: `
-        export function bar() {};`,
+        export function bar() {
+          return 42;
+        }`,
       errors: [{
         type: 'ExportNamedDeclaration',
         message: SINGLE_EXPORT_ERROR_MESSAGE,
+        line: 2,
+        column: 9,
+        endLine: 2,
+        endColumn: 15,
       }],
     }),
     test({
@@ -130,6 +136,10 @@ ruleTester.run('prefer-default-export', rule, {
       errors: [{
         type: 'ExportSpecifier',
         message: SINGLE_EXPORT_ERROR_MESSAGE,
+        line: 3,
+        column: 18,
+        endLine: 3,
+        endColumn: 21,
       }],
     }),
     test({
@@ -257,12 +267,18 @@ ruleTester.run('prefer-default-export', rule, {
     test({
       code: `
         export const foo = 'foo';
-        export function bar() {};`,
+        export class Bar {
+          method() {}
+        }`,
       options: [{
         target: 'any',
       }],
       errors: [{
         message: ANY_EXPORT_ERROR_MESSAGE,
+        line: 3,
+        column: 9,
+        endLine: 3,
+        endColumn: 15,
       }],
     }),
     test({
