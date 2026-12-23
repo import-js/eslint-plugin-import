@@ -31,7 +31,7 @@ export default function () { return 42 }
 export function bar() { return null }
 
 // ./baz.js
-module.exports = function () { /* ... */ }
+module.exports = () => import('./foo.js')
 
 // node_modules/some-module/index.js
 exports.sharedFunction = function shared() { /* ... */ }
@@ -41,6 +41,7 @@ The following is considered valid:
 
 ```js
 import foo from './foo'
+import baz from './baz' // CommonJS module that loads ./foo.js dynamically
 
 // assuming 'node_modules' are ignored (true by default)
 import someModule from 'some-module'
@@ -50,7 +51,6 @@ import someModule from 'some-module'
 
 ```js
 import bar from './bar' // no default export found in ./bar
-import baz from './baz' // no default export found in ./baz
 ```
 
 ## When Not To Use It
@@ -58,8 +58,8 @@ import baz from './baz' // no default export found in ./baz
 If you are using CommonJS and/or modifying the exported namespace of any module at
 runtime, you will likely see false positives with this rule.
 
-This rule currently does not interpret `module.exports = ...` as a `default` export,
-either, so such a situation will be reported in the importing module.
+In a file that mixes ES module declarations with CommonJS, this rule checks ES
+exports. Assigning to `module.exports` in that file does not declare an ES default export.
 
 ## Further Reading
 

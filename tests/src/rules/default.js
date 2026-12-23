@@ -28,6 +28,10 @@ ruleTester.run('default', rule, {
     test({ code: 'import crypto from "crypto";' }),
 
     test({ code: 'import common from "./common";' }),
+    testVersion('>=7.8.0', () => ({
+      code: 'import common from "./dynamic-import-in-commonjs";',
+      parserOptions: { ecmaVersion: 2021 },
+    })),
 
     // es7 export syntax
     test({ code: 'export bar from "./bar"',
@@ -105,7 +109,12 @@ ruleTester.run('default', rule, {
     ...SYNTAX_CASES,
   ),
 
-  invalid: [
+  invalid: [].concat(
+    testVersion('>=7.8.0', () => ({
+      code: 'import missing from "./cycles/es6/depth-one-dynamic";',
+      parserOptions: { ecmaVersion: 2021 },
+      errors: ['No default export found in imported module "./cycles/es6/depth-one-dynamic".'],
+    })),
     test({
       code: "import Foo from './jsx/FooES7.js';",
       errors: ["Parse errors in imported module './jsx/FooES7.js': Unexpected token = (6:16)"],
@@ -144,7 +153,7 @@ ruleTester.run('default', rule, {
       code: 'import barDefault from "./re-export"',
       errors: ['No default export found in imported module "./re-export".'],
     }),
-  ],
+  ),
 });
 
 // #311: import of mismatched case
