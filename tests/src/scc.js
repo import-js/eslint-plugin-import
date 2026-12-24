@@ -1,7 +1,8 @@
+import { randomBytes } from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 
-import tmp from 'tmp';
 import sinon from 'sinon';
 import { expect } from 'chai';
 import StronglyConnectedComponentsBuilder from '../../src/scc';
@@ -323,17 +324,24 @@ describe('Strongly Connected Components Builder after a file edit', () => {
   let dir;
 
   beforeEach(() => {
-    dir = tmp.dirSync({ unsafeCleanup: true });
+    // Node 4 has neither mkdtempSync nor rmSync.
+    const candidate = path.join(os.tmpdir(), `import-scc-${randomBytes(16).toString('hex')}`);
+    fs.mkdirSync(candidate, 0o700);
+    dir = candidate;
     StronglyConnectedComponentsBuilder.clearCache();
   });
 
   afterEach(() => {
-    dir.removeCallback();
+    if (dir) {
+      fs.readdirSync(dir).forEach((entry) => fs.unlinkSync(path.join(dir, entry)));
+      fs.rmdirSync(dir);
+      dir = undefined;
+    }
     StronglyConnectedComponentsBuilder.clearCache();
   });
 
   function write(name, contents) {
-    const filename = path.join(dir.name, name);
+    const filename = path.join(dir, name);
     fs.writeFileSync(filename, contents);
     return filename;
   }
