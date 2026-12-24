@@ -3,7 +3,7 @@
  * @author Radek Benkel
  */
 
-import { getPhysicalFilename, getScope } from 'eslint-module-utils/contextCompat';
+import { getPhysicalFilename, getScope, getSourceCode } from 'eslint-module-utils/contextCompat';
 
 import isStaticRequire from '../core/staticRequire';
 import docsUrl from '../docsUrl';
@@ -99,7 +99,21 @@ module.exports = {
         nextNode = nextNode.decorators[0];
       }
 
-      const lineDifference = getLineDifference(node, nextNode);
+      // A leading semicolon on the next statement's line belongs to the
+      // preceding statement in the AST. Keep it beside the expression it guards.
+      let end = node;
+      if (node.loc.end.line === nextNode.loc.start.line) {
+        const sourceCode = getSourceCode(context);
+        const last = sourceCode.getLastToken(node);
+        if (last.value === ';') {
+          const previous = sourceCode.getTokenBefore(last, { includeComments: true });
+          if (previous.loc.end.line < last.loc.start.line) {
+            end = previous;
+          }
+        }
+      }
+
+      const lineDifference = getLineDifference(end, nextNode);
       const EXPECTED_LINE_DIFFERENCE = options.count + 1;
 
       if (
@@ -108,18 +122,18 @@ module.exports = {
       ) {
         let column = node.loc.start.column;
 
-        if (node.loc.start.line !== node.loc.end.line) {
+        if (node.loc.start.line !== end.loc.end.line) {
           column = 0;
         }
 
         context.report({
           loc: {
-            line: node.loc.end.line,
+            line: end.loc.end.line,
             column,
           },
           message: `Expected ${options.count} empty line${options.count > 1 ? 's' : ''} after ${type} statement not followed by another ${type}.`,
           fix: options.exactCount && EXPECTED_LINE_DIFFERENCE < lineDifference ? undefined : (fixer) => fixer.insertTextAfter(
-            node,
+            end,
             '\n'.repeat(EXPECTED_LINE_DIFFERENCE - lineDifference),
           ),
         });
