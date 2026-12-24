@@ -1,13 +1,22 @@
+import fs from 'fs';
+
 import calculateScc from '@rtsao/scc';
 import { hashObject } from 'eslint-module-utils/hash';
 import resolve from 'eslint-module-utils/resolve';
 import ExportMapBuilder from './exportMap/builder';
 import childContext from './exportMap/childContext';
 
-// One dependency graph per settings hash, shared by every linted file, so that a file is only ever expanded once.
+// Share one dependency graph per settings hash while the files we encounter are unchanged.
 let cache = new Map();
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const newGraph = () => ({
+  adjacencyList: new Map(),
+  versions: new Map(),
+  scc: {},
+  sccCount: 0,
+});
+const staleGraph = {};
 
 export default class StronglyConnectedComponentsBuilder {
   static clearCache() {
@@ -27,15 +36,31 @@ export default class StronglyConnectedComponentsBuilder {
       parserPath: context.parserPath,
       languageOptions: context.languageOptions,
     }).digest('hex');
-    if (!cache.has(settingsHash)) {
-      cache.set(settingsHash, { adjacencyList: new Map(), scc: {}, sccCount: 0 });
-    }
-    const graph = cache.get(settingsHash);
-    if (hasOwn(graph.scc, context.path)) {
+    let graph = cache.get(settingsHash) || newGraph();
+    try {
+      if (hasOwn(graph.scc, context.path)) {
+        const mtime = graph.versions.get(context.path);
+        if (mtime == null || +fs.statSync(context.path).mtime === mtime) {
+          return graph.scc;
+        }
+        graph = newGraph();
+      }
+
+      try {
+        StronglyConnectedComponentsBuilder.calculate(context, graph);
+      } catch (error) {
+        if (error !== staleGraph) { throw error; }
+        // An already expanded file has changed. Its edges can now merge or split old components.
+        graph = newGraph();
+        StronglyConnectedComponentsBuilder.calculate(context, graph);
+      }
+      cache.set(settingsHash, graph);
       return graph.scc;
+    } catch (error) {
+      // Traversal can leave partly expanded nodes behind. Never reuse that graph after a failure.
+      cache.delete(settingsHash);
+      throw error;
     }
-    StronglyConnectedComponentsBuilder.calculate(context, graph);
-    return graph.scc;
   }
 
   /**
@@ -44,10 +69,25 @@ export default class StronglyConnectedComponentsBuilder {
    * files would have been reachable from them when they were added), so they can never share an SCC with a new file.
    * That lets us run the SCC algorithm over just the new files, instead of over the whole graph for every root.
    */
-  static calculate(context, graph) {
+  static calculate(context, graph = newGraph()) {
     const exportMap = ExportMapBuilder.for(context);
-    StronglyConnectedComponentsBuilder.exportMapToAdjacencyList(exportMap, graph.adjacencyList);
-    if (!exportMap || !graph.adjacencyList.has(exportMap.path)) { return; }
+    StronglyConnectedComponentsBuilder.exportMapToAdjacencyList(
+      exportMap,
+      graph.adjacencyList,
+      (dependency, path) => {
+        // Keep only timestamps (or a null/undefined marker), not export maps.
+        let version = null;
+        if (dependency) { version = dependency.mtime == null ? undefined : +dependency.mtime; }
+        if (graph.versions.has(path) && graph.versions.get(path) !== version) {
+          throw staleGraph;
+        }
+        graph.versions.set(path, version);
+        // Validate at the join with the cached graph. Walking all cached descendants here
+        // would repeat the work this cache avoids. A deeper edit is picked up when we see that file.
+        return !hasOwn(graph.scc, path);
+      },
+    );
+    if (!exportMap || !graph.adjacencyList.has(exportMap.path)) { return graph.scc; }
 
     const unassigned = new Map();
     const toVisit = [exportMap.path];
@@ -62,12 +102,13 @@ export default class StronglyConnectedComponentsBuilder {
     const calculatedScc = calculateScc(unassigned);
     StronglyConnectedComponentsBuilder.calculatedSccToPlainObject(calculatedScc, graph.scc, graph.sccCount);
     graph.sccCount += calculatedScc.length;
+    return graph.scc;
   }
 
   /** @returns {Map<string, Set<string>>} for each dep, what are its direct deps. Files without deps may have no entry. */
-  static exportMapToAdjacencyList(initialExportMap, adjacencyList = new Map()) {
-    // BFS
-    function visitNode(exportMap) {
+  static exportMapToAdjacencyList(initialExportMap, adjacencyList = new Map(), observe = null) {
+    function visitNode(exportMap, path) {
+      if (observe && !observe(exportMap, path)) { return; }
       if (!exportMap) {
         return;
       }
@@ -87,10 +128,10 @@ export default class StronglyConnectedComponentsBuilder {
           return; // prevent endless loop
         }
         adjacencyList.get(from).add(to);
-        visitNode(v.getter());
+        visitNode(v.getter(), to);
       });
     }
-    visitNode(initialExportMap);
+    if (initialExportMap) { visitNode(initialExportMap, initialExportMap.path); }
     return adjacencyList;
   }
 

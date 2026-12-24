@@ -1,3 +1,7 @@
+import fs from 'fs';
+import path from 'path';
+
+import tmp from 'tmp';
 import sinon from 'sinon';
 import { expect } from 'chai';
 import StronglyConnectedComponentsBuilder from '../../src/scc';
@@ -278,6 +282,26 @@ describe('Strongly Connected Components Builder', () => {
         });
       });
 
+      it('discards partial edges when a dependency getter throws', () => {
+        const c = file('c.js');
+        const b = file('b.js', [c]);
+        const a = file('a.js', [b]);
+        linkFiles(c, a);
+        const edge = b.imports.get(c.path);
+        const getC = edge.getter;
+        const error = new Error('failed to load dependency');
+        const getter = sinon.stub().callsFake(getC);
+        getter.onFirstCall().throws(error);
+        edge.getter = getter;
+        sinon.stub(ExportMapBuilder, 'for').callsFake((ctx) => files[ctx.path]);
+
+        expect(() => StronglyConnectedComponentsBuilder.for(contextFor(a.path))).to.throw(error);
+        const result = StronglyConnectedComponentsBuilder.for(contextFor(a.path));
+        expect(Object.keys(result)).to.have.lengthOf(3);
+        expect(result[a.path]).to.equal(result[b.path]);
+        expect(result[a.path]).to.equal(result[c.path]);
+      });
+
       describe('When the settings differ', () => {
         it('Should keep a separate graph for each', () => {
           file('b.js');
@@ -292,5 +316,67 @@ describe('Strongly Connected Components Builder', () => {
         });
       });
     });
+  });
+});
+
+describe('Strongly Connected Components Builder after a file edit', () => {
+  let dir;
+
+  beforeEach(() => {
+    dir = tmp.dirSync({ unsafeCleanup: true });
+    StronglyConnectedComponentsBuilder.clearCache();
+  });
+
+  afterEach(() => {
+    dir.removeCallback();
+    StronglyConnectedComponentsBuilder.clearCache();
+  });
+
+  function write(name, contents) {
+    const filename = path.join(dir.name, name);
+    fs.writeFileSync(filename, contents);
+    return filename;
+  }
+
+  function graph(filename) {
+    return StronglyConnectedComponentsBuilder.for({
+      path: filename,
+      settings: {},
+      parserPath: require.resolve('espree'),
+      parserOptions: { ecmaVersion: 6, sourceType: 'module' },
+    });
+  }
+
+  function editA() {
+    const a = write('a.js', 'import { c } from "./c.js"; export const a = c;');
+    fs.utimesSync(a, new Date(0), new Date(0));
+    return a;
+  }
+
+  it('rebuilds when a new root reaches an edited cached file', () => {
+    write('b.js', 'export const b = 1;');
+    const a = write('a.js', 'import { b } from "./b.js"; export const a = b;');
+    const old = graph(a);
+    const c = write('c.js', 'import { a } from "./a.js"; export const c = a;');
+    editA();
+
+    const result = graph(c);
+    expect(result).not.to.equal(old);
+    expect(Object.keys(result)).to.have.lengthOf(2);
+    expect(result[a]).to.equal(result[c]);
+    expect(graph(a)).to.equal(result);
+  });
+
+  it('rebuilds when the file being linted was itself edited', () => {
+    write('b.js', 'export const b = 1;');
+    const a = write('a.js', 'import { b } from "./b.js"; export const a = b;');
+    const old = graph(a);
+    const c = write('c.js', 'import { a } from "./a.js"; export const c = a;');
+    editA();
+
+    const result = graph(a);
+    expect(result).not.to.equal(old);
+    expect(Object.keys(result)).to.have.lengthOf(2);
+    expect(result[a]).to.equal(result[c]);
   });
 });
