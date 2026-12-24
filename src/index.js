@@ -16,6 +16,7 @@ export const rules = {
   'no-relative-parent-imports': require('./rules/no-relative-parent-imports'),
   'consistent-type-specifier-style': require('./rules/consistent-type-specifier-style'),
 
+  'no-ambiguous-paths': require('./rules/no-ambiguous-paths'),
   'no-self-import': require('./rules/no-self-import'),
   'no-cycle': require('./rules/no-cycle'),
   'no-named-default': require('./rules/no-named-default'),
