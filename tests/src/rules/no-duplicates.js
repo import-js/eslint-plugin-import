@@ -43,6 +43,9 @@ ruleTester.run('no-duplicates', rule, {
       settings: { 'import/resolver': 'webpack' },
     }),
 
+    test({ code: "import def, * as ns from './foo'" }),
+    test({ code: "import def from './foo'; import other, * as ns from './foo'" }),
+
     // #1538: It is impossible to import namespace and other in one line, so allow this.
     test({
       code: "import * as ns from './foo'; import {y} from './foo'",
@@ -226,6 +229,21 @@ ruleTester.run('no-duplicates', rule, {
       code: "import {x} from './foo'; import def, {y} from './foo'",
       output: "import def, {x,y} from './foo'; ",
       errors: ['\'./foo\' imported multiple times.', '\'./foo\' imported multiple times.'],
+    }),
+
+    // A default and a namespace binding can share one import declaration.
+    test(withoutAutofixOutput({
+      code: "import def from './foo'; import * as ns from './foo'",
+      errors: ["'./foo' imported multiple times.", "'./foo' imported multiple times."],
+    })),
+    test(withoutAutofixOutput({
+      code: "import * as ns from './foo'; import def from './foo'",
+      errors: ["'./foo' imported multiple times.", "'./foo' imported multiple times."],
+    })),
+    test({
+      code: "import def from './foo'; import {x} from './foo'; import * as ns from './foo'",
+      output: "import def, {x} from './foo';  import * as ns from './foo'",
+      errors: ["'./foo' imported multiple times.", "'./foo' imported multiple times.", "'./foo' imported multiple times."],
     }),
 
     // Autofix bail because cannot merge namespace imports.
