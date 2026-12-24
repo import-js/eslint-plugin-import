@@ -313,14 +313,24 @@ function getFix(first, rest, sourceCode, context) {
   };
 }
 
-/** @type {(imported: Map<string, import('estree').ImportDeclaration[]>, context: import('eslint').Rule.RuleContext) => void} */
-function checkImports(imported, context) {
+// Only a standalone default binding can share a declaration with a namespace.
+function canCombineDefaultAndNamespace(first, second) {
+  if (first.specifiers.length !== 1 || second.specifiers.length !== 1) {
+    return false;
+  }
+  return hasNamespace(first) && getDefaultImportName(second) != null
+    || hasNamespace(second) && getDefaultImportName(first) != null;
+}
+
+/** @type {(imported: Map<string, import('estree').ImportDeclaration[]>, context: import('eslint').Rule.RuleContext, otherImports?: Map<string, import('estree').ImportDeclaration[]>) => void} */
+function checkImports(imported, context, otherImports) {
   for (const [module, nodes] of imported.entries()) {
-    if (nodes.length > 1) {
+    const others = otherImports && otherImports.get(module);
+    if (nodes.length > 1 || others && others.some((node) => canCombineDefaultAndNamespace(nodes[0], node))) {
       const message = `'${module}' imported multiple times.`;
       const [first, ...rest] = nodes;
       const sourceCode = getSourceCode(context);
-      const fix = getFix(first, rest, sourceCode, context);
+      const fix = rest.length ? getFix(first, rest, sourceCode, context) : undefined;
 
       context.report({
         node: first.source,
@@ -429,8 +439,8 @@ module.exports = {
 
       'Program:exit'() {
         for (const map of moduleMaps.values()) {
-          checkImports(map.imported, context);
-          checkImports(map.nsImported, context);
+          checkImports(map.imported, context, map.nsImported);
+          checkImports(map.nsImported, context, map.imported);
           checkImports(map.defaultTypesImported, context);
           checkImports(map.namedTypesImported, context);
           checkImports(map.namespaceTypesImported, context);
