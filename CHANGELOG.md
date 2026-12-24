@@ -37,6 +37,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 - [actions] update `codecov/codecov-action` to v7, for reliable tokenless coverage uploads from fork PRs ([#3262], thanks [@captaindonald])
 - [Docs] clarify flat config file scoping ([#3283], thanks [@raisulchowdhury])
 - [Docs] show bare plugin flat config usage ([#3284], thanks [@raisulchowdhury])
+- [Docs] [`no-relative-parent-imports`]: show how to ignore specific parent imports ([#1118], thanks [@kudala-bharani])
 
 ## [2.32.0] - 2025-06-20
 
@@ -1213,6 +1214,7 @@ for info on changes for earlier releases.
 
 [`memo-parser`]: ./memo-parser/README.md
 
+[#1118]: https://github.com/import-js/eslint-plugin-import/issues/1118
 [#3284]: https://github.com/import-js/eslint-plugin-import/pull/3284
 [#3283]: https://github.com/import-js/eslint-plugin-import/pull/3283
 [#3282]: https://github.com/import-js/eslint-plugin-import/pull/3282
@@ -2006,6 +2008,7 @@ for info on changes for earlier releases.
 [@kmui2]: https://github.com/kmui2
 [@knpwrs]: https://github.com/knpwrs
 [@KostyaZgara]: https://github.com/KostyaZgara
+[@kudala-bharani]: https://github.com/kudala-bharani
 [@kylemh]: https://github.com/kylemh
 [@laurens-dg]: https://github.com/laurens-dg
 [@laysent]: https://github.com/laysent

@@ -72,6 +72,27 @@ You can,
 
 These are (respectively) static, dynamic & global solutions to graph-like dependency resolution.
 
+## Options
+
+### `ignore`
+
+To allow specific parent imports, set `ignore` on this rule. Each entry is a regular expression string tested against the import path as written, before resolution. This option is separate from the [`import/ignore` setting](../../README.md#importignore).
+
+For example, to allow imports from a shared `api` directory one or more levels up, use the following configuration.
+
+```json
+{
+  "rules": {
+    "import/no-relative-parent-imports": ["error", { "ignore": ["^(?:\\.\\./)+api/"] }]
+  }
+}
+```
+
+```js
+import service from "../../api/service"; // allowed
+import plugin from "../plugin.js"; // still reported
+```
+
 ## Examples
 
 Given the following folder structure:
