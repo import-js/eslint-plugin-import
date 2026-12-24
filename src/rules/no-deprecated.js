@@ -7,10 +7,17 @@ function message(deprecation) {
   return `Deprecated${deprecation.description ? `: ${deprecation.description}` : '.'}`;
 }
 
-function getDeprecation(metadata) {
-  if (!metadata || !metadata.doc) { return; }
+function findDeprecation(doc) {
+  return doc && doc.tags.find((t) => t.title === 'deprecated');
+}
 
-  return metadata.doc.tags.find((t) => t.title === 'deprecated');
+function getDeprecation(metadata) {
+  if (!metadata) { return; }
+
+  // there is no telling which overload of a function is used, so all of them must be deprecated
+  if (metadata.overloadDocs && !metadata.overloadDocs.every(findDeprecation)) { return; }
+
+  return findDeprecation(metadata.doc);
 }
 
 module.exports = {
@@ -35,7 +42,7 @@ module.exports = {
       const imports = ExportMapBuilder.get(node.source.value, context);
       if (imports == null) { return; }
 
-      const moduleDeprecation = imports.doc && imports.doc.tags.find((t) => t.title === 'deprecated');
+      const moduleDeprecation = findDeprecation(imports.doc);
       if (moduleDeprecation) {
         context.report({ node, message: message(moduleDeprecation) });
       }

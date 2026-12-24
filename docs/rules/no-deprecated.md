@@ -51,6 +51,10 @@ settings:
   import/docstyle: ['jsdoc', 'tomdoc']
 ```
 
+When only some of the overloads of a TypeScript function are deprecated, the function is not
+reported: this rule has no type information, so it can't tell which overload a call uses.
+If you need that, use [`@typescript-eslint/no-deprecated`](https://typescript-eslint.io/rules/no-deprecated).
+
 ## Worklist
 
  - [x] report explicit imports on the import node

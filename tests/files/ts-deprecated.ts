@@ -7,6 +7,14 @@ export function foo() {
   return 'bar'
 }
 
+export function deprecatedImplementation(item: string): string;
+/**
+ * @deprecated don't use any overload of this!
+ */
+export function deprecatedImplementation(item) {
+  return item;
+}
+
 function decorate() {
   return () => {};
 }

@@ -20,6 +20,11 @@ function makeSourceCode(text, ast) {
   }
 }
 
+const overloadTypes = new Set([
+  'TSDeclareFunction', // eslint 6+
+  'TSEmptyBodyFunctionDeclaration', // eslint 4-5
+]);
+
 export default class ImportExportVisitorBuilder {
   constructor(
     path,
@@ -39,6 +44,7 @@ export default class ImportExportVisitorBuilder {
     this.ast = ast;
     this.isEsModuleInteropTrue = isEsModuleInteropTrue;
     this.thunkFor = thunkFor;
+    this.overloadDocs = new Map();
     const docstyle = this.context.settings && this.context.settings['import/docstyle'] || ['jsdoc'];
     this.docStyleParsers = {};
     docstyle.forEach((style) => {
@@ -78,7 +84,7 @@ export default class ImportExportVisitorBuilder {
             }
           }
         }
-        this.exportMap.namespace.set('default', exportMeta);
+        this.setExport('default', exportMeta, astNode.declaration);
       },
       ExportAllDeclaration() {
         const getter = captureDependency(astNode, astNode.exportKind === 'type', this.remotePathResolver, this.exportMap, this.context, this.thunkFor);
@@ -118,9 +124,10 @@ export default class ImportExportVisitorBuilder {
             case 'TSInterfaceDeclaration':
             case 'TSAbstractClassDeclaration':
             case 'TSModuleDeclaration':
-              this.exportMap.namespace.set(
+              this.setExport(
                 astNode.declaration.id.name,
                 captureDoc(this.source, this.docStyleParsers, astNode, ...decorators.slice(0, 1)),
+                astNode.declaration,
               );
               break;
             case 'VariableDeclaration':
@@ -191,16 +198,30 @@ export default class ImportExportVisitorBuilder {
               )),
               );
             } else {
-              this.exportMap.namespace.set(
+              this.setExport(
                 namespaceDecl.id.name,
-                captureDoc(this.source, this.docStyleParsers, moduleBlockNode));
+                captureDoc(this.source, this.docStyleParsers, moduleBlockNode),
+                namespaceDecl,
+              );
             }
           });
         }
       } else {
         // Export as default
-        this.exportMap.namespace.set('default', captureDoc(this.source, this.docStyleParsers, decl));
+        this.setExport('default', captureDoc(this.source, this.docStyleParsers, decl), decl);
       }
     });
+  }
+
+  /**
+   * Overloads of a function are separate declarations of the same export, each with its own doc.
+   * The metadata of the last one is kept, along with the docs of all of them.
+   */
+  setExport(name, metadata, declaration) {
+    if (overloadTypes.has(declaration.type)) {
+      metadata.overloadDocs = (this.overloadDocs.get(name) || []).concat(metadata.doc);
+      this.overloadDocs.set(name, metadata.overloadDocs);
+    }
+    this.exportMap.namespace.set(name, metadata);
   }
 }

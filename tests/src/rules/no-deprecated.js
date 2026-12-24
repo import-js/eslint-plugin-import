@@ -1,4 +1,4 @@
-import { test, SYNTAX_CASES, getTSParsers } from '../utils';
+import { test, SYNTAX_CASES, getTSParsers, parsers } from '../utils';
 
 import { RuleTester } from '../rule-tester';
 
@@ -223,13 +223,35 @@ describe('TypeScript', function () {
           code: 'import { NotDeprecatedSandwichClass } from \'./ts-deprecated.ts\'',
           ...parserConfig,
         }),
+        test({
+          code: `
+            import someDeprecatedDefault, { someDeprecated } from './ts-deprecated-overloads';
+            import * as overloads from './ts-deprecated-overloads';
+            console.log(someDeprecatedDefault([]), someDeprecated([]), overloads.someDeprecated([]));
+          `,
+          ...parserConfig,
+        }),
+        test({
+          code: `
+            import someDeprecated, { someDeprecatedMember } from './ts-deprecated-overloads-export-assign';
+            console.log(someDeprecated([]), someDeprecatedMember([]));
+          `,
+          ...parserConfig,
+        }),
       ],
-      invalid: [
+      invalid: [].concat(
         test({
           code: 'import { foo } from \'./ts-deprecated.ts\'; console.log(foo())',
           errors: [
             { type: 'ImportSpecifier', message: 'Deprecated: don\'t use this!' },
             { type: 'Identifier', message: 'Deprecated: don\'t use this!' },
+          ],
+          ...parserConfig,
+        }),
+        test({
+          code: 'import { deprecatedImplementation } from \'./ts-deprecated.ts\'',
+          errors: [
+            { type: 'ImportSpecifier', message: 'Deprecated: don\'t use any overload of this!' },
           ],
           ...parserConfig,
         }),
@@ -254,7 +276,24 @@ describe('TypeScript', function () {
           ],
           ...parserConfig,
         }),
-      ],
+        test({
+          code: 'import { allDeprecatedMember } from \'./ts-deprecated-overloads-export-assign\'; console.log(allDeprecatedMember(1))',
+          errors: [
+            { type: 'ImportSpecifier', message: 'Deprecated: don\'t use the last overload!' },
+            { type: 'Identifier', message: 'Deprecated: don\'t use the last overload!' },
+          ],
+          ...parserConfig,
+        }),
+        // the old parser has another type for functions without a body, which is not seen as an export
+        parser === parsers.TS_OLD ? [] : test({
+          code: 'import { allDeprecated } from \'./ts-deprecated-overloads\'; console.log(allDeprecated(1))',
+          errors: [
+            { type: 'ImportSpecifier', message: 'Deprecated: don\'t use the last overload!' },
+            { type: 'Identifier', message: 'Deprecated: don\'t use the last overload!' },
+          ],
+          ...parserConfig,
+        }),
+      ),
     });
   });
 });
