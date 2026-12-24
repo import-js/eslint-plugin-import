@@ -14,6 +14,11 @@ const ruleTester = new RuleTester();
 
 ruleTester.run('newline-after-import', require('rules/newline-after-import'), {
   valid: [].concat(
+    "var compose = require('./compose')\n\n;(function () { compose() })()",
+    {
+      code: "import './setup'\n\n;[1].forEach(run)",
+      parserOptions: { ecmaVersion: 2015, sourceType: 'module' },
+    },
     `var path = require('path');\nvar foo = require('foo');\n`,
     `require('foo');`,
     `switch ('foo') { case 'bar': require('baz'); }`,
@@ -427,6 +432,16 @@ ruleTester.run('newline-after-import', require('rules/newline-after-import'), {
   ),
 
   invalid: [].concat(
+    {
+      code: "var compose = require('./compose')\n;(function () { compose() })()",
+      output: "var compose = require('./compose')\n\n;(function () { compose() })()",
+      errors: [{ line: 1, message: REQUIRE_ERROR_MESSAGE }],
+    },
+    {
+      code: "var compose = require('./compose') // setup\n;(function () { compose() })()",
+      output: "var compose = require('./compose') // setup\n\n;(function () { compose() })()",
+      errors: [{ line: 1, message: REQUIRE_ERROR_MESSAGE }],
+    },
     // an `export import` following a TS import-equals must still require a newline
     flatMap(getTSParsers(), (parser) => [{
       code: `import { ns } from 'namespace';\nimport Bar = ns.baz.foo.Bar;\nexport import Foo = ns.baz.bar.Foo;\n`,
