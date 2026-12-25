@@ -57,7 +57,7 @@ ruleTester.run('no-relative-parent-imports', rule, {
       code: 'import service from "../../api/service";\nimport plugin from "../plugin.js";',
       options: [{ ignore: ['^(?:\\.\\./)+api/'] }],
       errors: [{
-        message: /Relative imports from parent directories are not allowed/,
+        message: 'Relative imports from parent directories are not allowed. Please either pass what you\'re importing through at runtime (dependency injection), move `index.js` to same directory as `../plugin.js` or consider making `../plugin.js` a package.',
         line: 2,
         column: 20,
       }],
