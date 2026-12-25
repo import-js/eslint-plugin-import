@@ -409,23 +409,24 @@ Also, the following `import/ignore` patterns will overrule this list.
 
 ### `import/ignore`
 
-A list of regex strings that, if matched by a path, will
-not report the matching module if no `export`s are found.
-In practice, this means rules other than [`no-unresolved`](./docs/rules/no-unresolved.md#ignore) will not report on any
-`import`s with (absolute filesystem) paths matching this pattern.
-
-`no-unresolved` has its own [`ignore`](./docs/rules/no-unresolved.md#ignore) setting.
+A list of regular expression strings matched against absolute file paths.
+The plugin skips matching files when it analyzes module exports.
 
 ```jsonc
 {
   "settings": {
     "import/ignore": [
-      "\.coffee$", // fraught with parse errors
-      "\.(scss|less|css)$", // can't parse unprocessed CSS modules, either
+      "\\.coffee$", // fraught with parse errors
+      "\\.(scss|less|css)$", // can't parse unprocessed CSS modules, either
     ],
   },
 }
 ```
+
+To ignore an import for a specific rule, see the `ignore` options for
+[`no-unresolved`](./docs/rules/no-unresolved.md#ignore) and
+[`no-relative-parent-imports`](./docs/rules/no-relative-parent-imports.md#ignore).
+These options match the import path as written in the source file.
 
 ### `import/core-modules`
 
