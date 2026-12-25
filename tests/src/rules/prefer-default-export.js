@@ -144,10 +144,16 @@ ruleTester.run('prefer-default-export', rule, {
     }),
     test({
       code: `
-        export const { foo } = { foo: "bar" };`,
+        export /* public API */ const {
+          foo
+        } = { foo: "bar" };`,
       errors: [{
         type: 'ExportNamedDeclaration',
         message: SINGLE_EXPORT_ERROR_MESSAGE,
+        line: 2,
+        column: 9,
+        endLine: 2,
+        endColumn: 15,
       }],
     }),
     test({
@@ -302,6 +308,22 @@ ruleTester.run('prefer-default-export', rule, {
       }],
       errors: [{
         message: ANY_EXPORT_ERROR_MESSAGE,
+      }],
+    }),
+    test({
+      code: `
+        export const first = 1;
+        export {
+          original as renamed
+        } from './foo';`,
+      options: [{ target: 'any' }],
+      errors: [{
+        type: 'ExportSpecifier',
+        message: ANY_EXPORT_ERROR_MESSAGE,
+        line: 4,
+        column: 11,
+        endLine: 4,
+        endColumn: 30,
       }],
     }),
     test({
