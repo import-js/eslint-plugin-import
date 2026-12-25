@@ -34,6 +34,40 @@ Notably, `import`s are hoisted, which means the imported modules will be evaluat
 before any of the statements interspersed between them. Keeping all `import`s together
 at the top of the file may prevent surprises resulting from this part of the spec.
 
+### CommonJS `require`
+
+The `includeRequires` option also reports top-level static `require()` statements
+that come after other statements:
+
+```js
+/* eslint import/first: ["error", { "includeRequires": true }] */
+const foo = require('foo')
+const bar = require('./bar').bar
+require('baz')
+
+const value = 1 // requires are already first
+```
+
+```js
+/* eslint import/first: ["error", { "includeRequires": true }] */
+const value = 1
+
+const foo = require('foo') // <- reported
+```
+
+The option covers bare `require('foo')` statements and variable declarations whose
+initializers are all static `require()` calls, including direct member access such as
+`require('foo').bar`. Nested or dynamically specified `require()` calls are not covered.
+
+Unlike `import` declarations, `require()` calls execute in the order they appear, so
+reported `require()` statements are not automatically reordered by the fixer.
+
+The option can be combined with `absolute-first` or `disable-absolute-first`:
+
+```js
+/* eslint import/first: ["error", "absolute-first", { "includeRequires": true }] */
+```
+
 ### On directives
 
 Directives are allowed as long as they occur strictly before any `import` declarations,

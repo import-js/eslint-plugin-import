@@ -1,5 +1,6 @@
 import { getDeclaredVariables, getSourceCode } from 'eslint-module-utils/contextCompat';
 
+import isStaticRequire from '../core/staticRequire';
 import docsUrl from '../docsUrl';
 
 function getImportValue(node) {
@@ -7,6 +8,35 @@ function getImportValue(node) {
     ? node.source.value
     : node.moduleReference.expression.value;
 }
+
+function isStaticRequireExpression(node) {
+  if (isStaticRequire(node)) {
+    return true;
+  }
+  return node.type === 'MemberExpression' && isStaticRequireExpression(node.object);
+}
+
+function isStaticRequireStatement(node) {
+  if (node.type === 'ExpressionStatement') {
+    return isStaticRequire(node.expression);
+  }
+  return node.type === 'VariableDeclaration'
+    && node.declarations.length > 0
+    && node.declarations.every((declarator) => declarator.init && isStaticRequireExpression(declarator.init));
+}
+
+const orderingSchema = {
+  type: 'string',
+  enum: ['absolute-first', 'disable-absolute-first'],
+};
+
+const includeRequiresSchema = {
+  type: 'object',
+  properties: {
+    includeRequires: { type: 'boolean' },
+  },
+  additionalProperties: false,
+};
 
 module.exports = {
   meta: {
@@ -17,12 +47,25 @@ module.exports = {
       url: docsUrl('first'),
     },
     fixable: 'code',
-    schema: [
-      {
-        type: 'string',
-        enum: ['absolute-first', 'disable-absolute-first'],
-      },
-    ],
+    schema: {
+      anyOf: [
+        {
+          type: 'array',
+          items: [orderingSchema],
+          additionalItems: false,
+        },
+        {
+          type: 'array',
+          items: [includeRequiresSchema],
+          additionalItems: false,
+        },
+        {
+          type: 'array',
+          items: [orderingSchema, includeRequiresSchema],
+          additionalItems: false,
+        },
+      ],
+    },
   },
 
   create(context) {
@@ -32,6 +75,9 @@ module.exports = {
         && typeof node.expression.value === 'string';
     }
 
+    const lastOption = context.options[context.options.length - 1];
+    const includeRequires = !!lastOption && typeof lastOption === 'object' && lastOption.includeRequires === true;
+
     return {
       Program(n) {
         const body = n.body;
@@ -40,6 +86,7 @@ module.exports = {
         }
         const absoluteFirst = context.options[0] === 'absolute-first';
         const message = 'Import in body of module; reorder to top.';
+        const requireMessage = 'Require in body of module; reorder to top.';
         const sourceCode = getSourceCode(context);
         const originSourceCode = sourceCode.getText();
         let nonImportCount = 0;
@@ -56,8 +103,10 @@ module.exports = {
 
           anyExpressions = true;
 
-          if (node.type === 'ImportDeclaration' || node.type === 'TSImportEqualsDeclaration') {
-            if (absoluteFirst) {
+          const isImport = node.type === 'ImportDeclaration' || node.type === 'TSImportEqualsDeclaration';
+          const isRequire = includeRequires && isStaticRequireStatement(node);
+          if (isImport || isRequire) {
+            if (isImport && absoluteFirst) {
               if ((/^\./).test(getImportValue(node))) {
                 anyRelative = true;
               } else if (anyRelative) {
@@ -68,6 +117,13 @@ module.exports = {
               }
             }
             if (nonImportCount > 0) {
+              if (isRequire) {
+                context.report({
+                  node,
+                  message: requireMessage,
+                });
+                return;
+              }
               for (const variable of getDeclaredVariables(context, node)) {
                 if (!shouldSort) { break; }
                 const references = variable.references;
