@@ -390,6 +390,15 @@ ruleTester.run('dynamic-import-chunkname', rule, {
     {
       code: `import(
         /* webpackChunkName: "someModule" */
+        /* webpackExports: ["namedExport"] */
+        'someModule'
+      )`,
+      options,
+      parser,
+    },
+    {
+      code: `import(
+        /* webpackChunkName: "someModule" */
         /* webpackExports: ["default", "named"] */
         'someModule'
       )`,
@@ -1152,6 +1161,15 @@ context('TypeScript', () => {
         {
           code: `import(
             /* webpackChunkName: "someModule", webpackExports: "named" */
+            'someModule'
+          )`,
+          options,
+          parser: typescriptParser,
+        },
+        {
+          code: `import(
+            /* webpackChunkName: "someModule" */
+            /* webpackExports: ['namedExport'] */
             'someModule'
           )`,
           options,

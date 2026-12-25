@@ -89,6 +89,11 @@ The following patterns are valid:
     /* webpackChunkName: "someModule", webpackPrefetch: true */
     'someModule',
   );
+  import(
+    /* webpackChunkName: "someModule" */
+    /* webpackExports: ["namedExport"] */
+    'someModule',
+  );
 
   // using single quotes instead of double quotes
   import(
