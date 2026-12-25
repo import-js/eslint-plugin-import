@@ -1,5 +1,7 @@
 'use strict';
 
+import { getSourceCode } from 'eslint-module-utils/contextCompat';
+
 import docsUrl from '../docsUrl';
 
 const SINGLE_EXPORT_ERROR_MESSAGE = 'Prefer default export on a file with single export.';
@@ -48,6 +50,15 @@ module.exports = {
       // assume it's a single standard identifier
         specifierExportCount++;
       }
+    }
+
+    function report(message) {
+      const { loc } = namedExportNode.type === 'ExportNamedDeclaration'
+        ? getSourceCode(context).getFirstToken(namedExportNode)
+        : namedExportNode;
+
+      // ESLint 2 reads line and column directly. Later versions use start and end.
+      context.report({ node: namedExportNode, message, loc: { ...loc.start, ...loc } });
     }
 
     return {
@@ -106,9 +117,9 @@ module.exports = {
           return;
         }
         if (target === 'single' && specifierExportCount === 1) {
-          context.report(namedExportNode, SINGLE_EXPORT_ERROR_MESSAGE);
+          report(SINGLE_EXPORT_ERROR_MESSAGE);
         } else if (target === 'any' && specifierExportCount > 0) {
-          context.report(namedExportNode, ANY_EXPORT_ERROR_MESSAGE);
+          report(ANY_EXPORT_ERROR_MESSAGE);
         }
       },
     };
