@@ -2,7 +2,7 @@ import { test, getTSParsers, testVersion, parsers } from '../utils';
 import fs from 'fs';
 import path from 'path';
 
-import { RuleTester } from '../rule-tester';
+import { RuleTester, withoutAutofixOutput } from '../rule-tester';
 
 const ruleTester = new RuleTester();
 const rule = require('rules/first');
@@ -23,6 +23,39 @@ ruleTester.run('first', rule, {
       code: "'use directive';\
             import { x } from 'foo';",
     }),
+    test({
+      code: "const foo = require('foo');\
+             const bar = require('./bar').bar;\
+             const { baz } = require('baz');\
+             require('side-effect');\
+             const x = 1;",
+      options: [{ includeRequires: true }],
+    }),
+    test({
+      code: "'use directive';\
+            const foo = require('foo');\
+            const x = 1;",
+      options: [{ includeRequires: true }],
+    }),
+    test({
+      code: "const x = 1;\
+             const foo = require('foo');",
+    }),
+    test({
+      code: "const x = 1;\
+             const foo = require('foo');",
+      options: [{ includeRequires: false }],
+    }),
+    test({
+      code: 'const x = 1;\
+             const foo = require(foo);',
+      options: [{ includeRequires: true }],
+    }),
+    test({
+      code: "const x = 1;\
+             function foo() { const bar = require('bar'); }",
+      options: [{ includeRequires: true }],
+    }),
     testVersion('>= 7', () => ({
       // issue #2210
       code: String(fs.readFileSync(path.join(__dirname, '../../files/component.html'))),
@@ -30,6 +63,40 @@ ruleTester.run('first', rule, {
     })),
   ),
   invalid: [
+    withoutAutofixOutput(test({
+      code: "const x = 1;\
+             const foo = require('foo');",
+      options: [{ includeRequires: true }],
+      errors: [{
+        message: 'Require in body of module; reorder to top.',
+      }],
+    })),
+    withoutAutofixOutput(test({
+      code: "const x = 1;\
+             const bar = require('./bar').bar;",
+      options: [{ includeRequires: true }],
+      errors: [{
+        message: 'Require in body of module; reorder to top.',
+      }],
+    })),
+    withoutAutofixOutput(test({
+      code: "const x = 1;\
+             require('foo');",
+      options: [{ includeRequires: true }],
+      errors: [{
+        message: 'Require in body of module; reorder to top.',
+      }],
+    })),
+    withoutAutofixOutput(test({
+      code: "const x = 1;\
+             const foo = require('foo');\
+             const bar = require('bar');",
+      options: ['absolute-first', { includeRequires: true }],
+      errors: [
+        { message: 'Require in body of module; reorder to top.' },
+        { message: 'Require in body of module; reorder to top.' },
+      ],
+    })),
     test({
       code: "import { x } from './foo';\
               export { x };\
