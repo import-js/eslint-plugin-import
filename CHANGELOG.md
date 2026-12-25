@@ -7,6 +7,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 ## [Unreleased]
 
 ### Added
+- [`no-ambiguous-paths`]: flag relative imports that could refer to both a file and a directory ([#3335], thanks [@kudala-bharani])
 - support eslint v10 ([#3230], thanks [@rasmi])
 - [`no-deprecated`]: detect `@deprecated` on default-exported identifier declarations ([#3247], thanks [@mixelburg] [@etyrrell22])
 - [`consistent-type-specifier-style`]: add `prefer-top-level-if-only-type-imports` option ([#3210], thanks [@aldeed])
@@ -1179,6 +1180,7 @@ for info on changes for earlier releases.
 [`namespace`]: ./docs/rules/namespace.md
 [`newline-after-import`]: ./docs/rules/newline-after-import.md
 [`no-absolute-path`]: ./docs/rules/no-absolute-path.md
+[`no-ambiguous-paths`]: ./docs/rules/no-ambiguous-paths.md
 [`no-amd`]: ./docs/rules/no-amd.md
 [`no-anonymous-default-export`]: ./docs/rules/no-anonymous-default-export.md
 [`no-commonjs`]: ./docs/rules/no-commonjs.md
@@ -1215,6 +1217,7 @@ for info on changes for earlier releases.
 
 [#3284]: https://github.com/import-js/eslint-plugin-import/pull/3284
 [#3283]: https://github.com/import-js/eslint-plugin-import/pull/3283
+[#3335]: https://github.com/import-js/eslint-plugin-import/pull/3335
 [#3282]: https://github.com/import-js/eslint-plugin-import/pull/3282
 [#3276]: https://github.com/import-js/eslint-plugin-import/pull/3276
 [#3262]: https://github.com/import-js/eslint-plugin-import/pull/3262
@@ -2006,6 +2009,7 @@ for info on changes for earlier releases.
 [@kmui2]: https://github.com/kmui2
 [@knpwrs]: https://github.com/knpwrs
 [@KostyaZgara]: https://github.com/KostyaZgara
+[@kudala-bharani]: https://github.com/kudala-bharani
 [@kylemh]: https://github.com/kylemh
 [@laurens-dg]: https://github.com/laurens-dg
 [@laysent]: https://github.com/laysent
