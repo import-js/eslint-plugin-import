@@ -375,6 +375,51 @@ describe('Strongly Connected Components Builder after a file edit', () => {
     expect(graph(a)).to.equal(result);
   });
 
+  function checkAgainstFresh(root) {
+    const result = graph(root);
+    StronglyConnectedComponentsBuilder.clearCache();
+    const fresh = graph(root);
+    // Compare component membership, since the IDs can differ across traversals.
+    const files = Object.keys(fresh);
+    const members = (scc, file) => files.filter((other) => scc[other] === scc[file]);
+    files.forEach((file) => {
+      expect(result).to.have.property(file);
+      expect(members(result, file)).to.deep.equal(members(fresh, file));
+    });
+    return result;
+  }
+
+  it('detects a cycle through an unchanged cached file', () => {
+    const b = write('b.js', 'export const b = 1;');
+    const a = write('a.js', 'import { b } from "./b.js"; export const a = b;');
+    const old = graph(a);
+    expect(old[a]).not.to.equal(old[b]);
+
+    write('b.js', 'import { c } from "./c.js"; export const b = c;');
+    fs.utimesSync(b, new Date(0), new Date(0));
+    const c = write('c.js', 'import { a } from "./a.js"; export const c = a;');
+
+    const result = checkAgainstFresh(c);
+    expect(Object.keys(result)).to.have.lengthOf(3);
+    expect(result[c]).to.equal(result[a]);
+    expect(result[c]).to.equal(result[b]);
+  });
+
+  it('matches a fresh traversal when a deeper edit splits a cached cycle', () => {
+    const a = write('a.js', 'import { b } from "./b.js"; export const a = b;');
+    const b = write('b.js', 'import { d } from "./d.js"; export const b = d;');
+    const d = write('d.js', 'import { b } from "./b.js"; export const d = b;');
+    const old = graph(a);
+    expect(old[b]).to.equal(old[d]);
+
+    write('d.js', 'export const d = 1;');
+    fs.utimesSync(d, new Date(0), new Date(0));
+    const c = write('c.js', 'import { a } from "./a.js"; export const c = a;');
+
+    const result = checkAgainstFresh(c);
+    expect(result[b]).not.to.equal(result[d]);
+  });
+
   it('rebuilds when the file being linted was itself edited', () => {
     write('b.js', 'export const b = 1;');
     const a = write('a.js', 'import { b } from "./b.js"; export const a = b;');

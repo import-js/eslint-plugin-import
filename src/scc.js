@@ -65,12 +65,13 @@ export default class StronglyConnectedComponentsBuilder {
 
   /**
    * Adds everything reachable from the context's file to the shared graph, and assigns an SCC to each new file.
-   * Files already in `graph.scc` are final: they can only reach files that already have an SCC (otherwise those
+   * While unchanged, files in `graph.scc` are final: they can only reach files that already have an SCC (otherwise those
    * files would have been reachable from them when they were added), so they can never share an SCC with a new file.
    * That lets us run the SCC algorithm over just the new files, instead of over the whole graph for every root.
    */
   static calculate(context, graph = newGraph()) {
     const exportMap = ExportMapBuilder.for(context);
+    const checked = new Set();
     StronglyConnectedComponentsBuilder.exportMapToAdjacencyList(
       exportMap,
       graph.adjacencyList,
@@ -82,12 +83,25 @@ export default class StronglyConnectedComponentsBuilder {
           throw staleGraph;
         }
         graph.versions.set(path, version);
-        // Validate at the join with the cached graph. Walking all cached descendants here
-        // would repeat the work this cache avoids. A deeper edit is picked up when we see that file.
-        return !hasOwn(graph.scc, path);
+        if (!hasOwn(graph.scc, path)) { return true; }
+        checked.add(path);
+        return false;
       },
     );
     if (!exportMap || !graph.adjacencyList.has(exportMap.path)) { return graph.scc; }
+
+    // An unchanged cached file can still reach an edited file. Start at the joins
+    // checked above. Set.forEach also visits newly added paths, once per calculation.
+    checked.forEach((path) => {
+      const dependencies = graph.adjacencyList.get(path);
+      if (!dependencies) { return; }
+      dependencies.forEach((dependency) => {
+        if (checked.has(dependency)) { return; }
+        const mtime = graph.versions.get(dependency);
+        if (mtime != null && +fs.statSync(dependency).mtime !== mtime) { throw staleGraph; }
+        checked.add(dependency);
+      });
+    });
 
     const unassigned = new Map();
     const toVisit = [exportMap.path];
