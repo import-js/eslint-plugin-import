@@ -168,6 +168,27 @@ const cases = {
       errors: [error(`Dependency cycle detected.`)],
     }),
 
+    // Each import can reach the same dependency on its own route (#3330).
+    test({
+      code: 'import { foo as two } from "./es6/depth-two";\nimport { foo } from "./es6/depth-one";',
+      errors: [
+        { message: 'Dependency cycle via ./depth-one:1', line: 1 },
+        { message: 'Dependency cycle detected.', line: 2 },
+      ],
+    }),
+    test({
+      code: 'import { foo } from "./es6/depth-one";\nimport { foo as two } from "./es6/depth-two";',
+      errors: [
+        { message: 'Dependency cycle detected.', line: 1 },
+        { message: 'Dependency cycle via ./depth-one:1', line: 2 },
+      ],
+    }),
+    test({
+      code: 'import { two } from "./es6/depth-three-star";\nimport { foo } from "./es6/depth-two";',
+      options: [{ maxDepth: 2 }],
+      errors: [{ message: 'Dependency cycle via ./depth-one:1', line: 2 }],
+    }),
+
     // Ensure behavior does not change for those tests, with or without `
     flatMap(testDialects, (testDialect) => flatMap([
       {},

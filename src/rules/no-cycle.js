@@ -12,8 +12,6 @@ import StronglyConnectedComponentsBuilder from '../scc';
 import { isExternalModule } from '../core/importType';
 import docsUrl from '../docsUrl';
 
-const traversed = new Set();
-
 function routeString(route) {
   return route.map((s) => `${s.value}:${s.loc.start.line}`).join('=>');
 }
@@ -74,6 +72,8 @@ module.exports = {
     // e.g. an unsaved buffer (`eslint --stdin --stdin-filename=not-yet-written.js`, `ESLint#lintText`),
     // or a resolver that cannot resolve the linted file's own path (#3221).
     const fileScc = options.disableScc ? {} : StronglyConnectedComponentsBuilder.get(myPath, context);
+    // Only an exhaustive search without a cycle can rule out paths for later imports.
+    const traversed = new Set();
 
     function checkSourceValue(sourceNode, importer, moduleSystem) {
       if (ignoreModule(sourceNode.value, moduleSystem)) {
@@ -182,15 +182,17 @@ module.exports = {
             ? `Dependency cycle via ${routeString(next.route)}`
             : 'Dependency cycle detected.';
           context.report(importer, message);
+          traversed.clear();
           return;
         }
       }
+
+      // A depth limit or an allowed dynamic import can cut a route short.
+      if (maxDepth !== Infinity || options.allowUnsafeDynamicCyclicDependency) {
+        traversed.clear();
+      }
     }
 
-    return Object.assign(moduleVisitor(checkSourceValue, context.options[0]), {
-      'Program:exit'() {
-        traversed.clear();
-      },
-    });
+    return moduleVisitor(checkSourceValue, context.options[0]);
   },
 };
