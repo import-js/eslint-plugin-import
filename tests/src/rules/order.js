@@ -2953,6 +2953,64 @@ ruleTester.run('order', rule, {
         message: '`A.C` export should occur after export of `A.B`',
       }],
     }),
+    // Comments after a comma describe the preceding name when they finish its line.
+    test({
+      code: `import {
+  Z as Last, // Z
+  /* before A */
+  A, // A
+} from 'pkg';`,
+      output: `import {
+  /* before A */
+  A, // A
+  Z as Last, // Z
+} from 'pkg';`,
+      options: [{ named: true, alphabetize: { order: 'asc' } }],
+      errors: [{ message: '`A` import should occur before import of `Z`' }],
+    }),
+    test({
+      code: `export {
+  Z, // Z
+  A, // A
+  B // B
+} from 'pkg';`,
+      output: `export {
+  A, // A
+  B, // B
+  Z // Z
+} from 'pkg';`,
+      options: [{ named: true, alphabetize: { order: 'asc' } }],
+      errors: [{ message: '`Z` export should occur after export of `B`' }],
+    }),
+    test({
+      code: "var {\r\n  A, // A\r\n  D, /* D */\r\n  B: alias, /* B */ // alias\r\n  E\r\n} = require('pkg');",
+      output: "var {\r\n  A, // A\r\n  B: alias, /* B */ // alias\r\n  D, /* D */\r\n  E\r\n} = require('pkg');",
+      options: [{ named: true, alphabetize: { order: 'asc' } }],
+      errors: [{ message: '`B` import should occur before import of `D`' }],
+    }),
+    test({
+      code: 'module.exports = {\n  B, C, // C\n  A // A\n};',
+      output: 'module.exports = {\n  A, // A\n  B, C // C\n};',
+      options: [{ named: true, alphabetize: { order: 'asc' } }],
+      errors: [{ message: '`A` export should occur before export of `B`' }],
+    }),
+    test({
+      code: "import { Z, /* describes A */ A } from 'pkg';",
+      output: "import { /* describes A */ A, Z } from 'pkg';",
+      options: [{ named: true, alphabetize: { order: 'asc' } }],
+      errors: [{ message: '`A` import should occur before import of `Z`' }],
+    }),
+    // A moved line comment would hide the closing brace or the next name.
+    test(withoutAutofixOutput({
+      code: "import { Z, // Z\n  A } from 'pkg';",
+      options: [{ named: true, alphabetize: { order: 'asc' } }],
+      errors: [{ message: '`A` import should occur before import of `Z`' }],
+    })),
+    test(withoutAutofixOutput({
+      code: "import { Z,\n  A // A\n} from 'pkg';",
+      options: [{ named: true, alphabetize: { order: 'asc' } }],
+      errors: [{ message: '`A` import should occur before import of `Z`' }],
+    })),
     // multi-line named specifiers & trailing commas
     test({
       code: `
