@@ -4,7 +4,6 @@ import minimatch from 'minimatch';
 import includes from 'array-includes';
 import groupBy from 'object.groupby';
 import { getScope, getSourceCode } from 'eslint-module-utils/contextCompat';
-import trimEnd from 'string.prototype.trimend';
 
 import importType from '../core/importType';
 import isStaticRequire from '../core/staticRequire';
@@ -137,24 +136,54 @@ function findStartOfLineWithComments(sourceCode, node) {
   return result;
 }
 
-function findSpecifierStart(sourceCode, node) {
-  let token;
-
-  do {
-    token = sourceCode.getTokenBefore(node);
-  } while (token.value !== ',' && token.value !== '{');
-
-  return token.range[1];
+// A comment after a comma belongs to the preceding name when it finishes
+// that line. Leave /* leading */ nextName and standalone comments on the right.
+function specifierBoundary(sourceCode, token) {
+  const comma = token.value === ',';
+  const start = token.range[comma ? 0 : 1];
+  const sameLine = commentOnSameLineAs(token);
+  let last = token;
+  let next = getTokenOrCommentAfter(sourceCode, token);
+  while (next && sameLine(next)) {
+    last = next;
+    next = getTokenOrCommentAfter(sourceCode, last);
+  }
+  if (comma && next && next.loc.start.line === token.loc.end.line) {
+    last = token;
+  }
+  const end = last.range[1];
+  return { start, end, trailing: sourceCode.text.slice(token.range[1], end) };
 }
 
-function findSpecifierEnd(sourceCode, node) {
-  let token;
+function fixNamedOrder(sourceCode, first, second, order) {
+  const [left, right] = order === 'before' ? [first, second] : [second, first];
+  const previous = sourceCode.getTokenBefore(left);
+  const start = previous.value === ',' ? specifierBoundary(sourceCode, previous).end : previous.range[1];
 
-  do {
-    token = sourceCode.getTokenAfter(node);
-  } while (token.value !== ',' && token.value !== '}');
+  // Moving one name before or after a group is a swap of two spans at a
+  // comma. Keep intervening names intact and the trailing comma optional.
+  const separator = order === 'before' ? sourceCode.getTokenBefore(right) : sourceCode.getTokenAfter(left);
+  const split = specifierBoundary(sourceCode, separator);
+  const next = sourceCode.getTokenAfter(right);
+  const hasComma = next.value === ',';
+  const end = specifierBoundary(sourceCode, hasComma ? next : right);
+  const leftText = sourceCode.text.slice(start, split.start);
+  const rightText = sourceCode.text.slice(split.end, end.start);
 
-  return token.range[0];
+  // On a mixed single/multi-line list a moved line comment could swallow
+  // the next name or closing brace. Report the order without an unsafe fix.
+  const startsNewLine = /^[ \t]*[\r\n\u2028\u2029]/;
+  if (
+    end.trailing && !startsNewLine.test(leftText)
+    || split.trailing && !startsNewLine.test(sourceCode.text.slice(end.end))
+  ) {
+    return undefined;
+  }
+
+  return (fixer) => fixer.replaceTextRange(
+    [start, end.end],
+    `${rightText},${end.trailing}${leftText}${hasComma ? ',' : ''}${split.trailing}`,
+  );
 }
 
 function isRequireExpression(expr) {
@@ -279,34 +308,6 @@ function fixOutOfOrder(context, firstNode, secondNode, order, category) {
   const isExports = category === categories.exports;
   const sourceCode = getSourceCode(context);
 
-  const {
-    firstRoot,
-    secondRoot,
-  } = isNamed ? {
-    firstRoot: firstNode.node,
-    secondRoot: secondNode.node,
-  } : {
-    firstRoot: findRootNode(firstNode.node),
-    secondRoot: findRootNode(secondNode.node),
-  };
-
-  const {
-    firstRootStart,
-    firstRootEnd,
-    secondRootStart,
-    secondRootEnd,
-  } = isNamed ? {
-    firstRootStart: findSpecifierStart(sourceCode, firstRoot),
-    firstRootEnd: findSpecifierEnd(sourceCode, firstRoot),
-    secondRootStart: findSpecifierStart(sourceCode, secondRoot),
-    secondRootEnd: findSpecifierEnd(sourceCode, secondRoot),
-  } : {
-    firstRootStart: findStartOfLineWithComments(sourceCode, firstRoot),
-    firstRootEnd: findEndOfLineWithComments(sourceCode, firstRoot),
-    secondRootStart: findStartOfLineWithComments(sourceCode, secondRoot),
-    secondRootEnd: findEndOfLineWithComments(sourceCode, secondRoot),
-  };
-
   if (firstNode.displayName === secondNode.displayName) {
     if (firstNode.alias) {
       firstNode.displayName = `${firstNode.displayName} as ${firstNode.alias}`;
@@ -321,37 +322,18 @@ function fixOutOfOrder(context, firstNode, secondNode, order, category) {
   const message = `${secondImport} should occur ${order} ${firstImport}`;
 
   if (isNamed) {
-    const firstCode = sourceCode.text.slice(firstRootStart, firstRoot.range[1]);
-    const firstTrivia = sourceCode.text.slice(firstRoot.range[1], firstRootEnd);
-    const secondCode = sourceCode.text.slice(secondRootStart, secondRoot.range[1]);
-    const secondTrivia = sourceCode.text.slice(secondRoot.range[1], secondRootEnd);
-
-    if (order === 'before') {
-      const trimmedTrivia = trimEnd(secondTrivia);
-      const gapCode = sourceCode.text.slice(firstRootEnd, secondRootStart - 1);
-      const whitespaces = secondTrivia.slice(trimmedTrivia.length);
-      context.report({
-        node: secondNode.node,
-        message,
-        fix: (fixer) => fixer.replaceTextRange(
-          [firstRootStart, secondRootEnd],
-          `${secondCode},${trimmedTrivia}${firstCode}${firstTrivia}${gapCode}${whitespaces}`,
-        ),
-      });
-    } else if (order === 'after') {
-      const trimmedTrivia = trimEnd(firstTrivia);
-      const gapCode = sourceCode.text.slice(secondRootEnd + 1, firstRootStart);
-      const whitespaces = firstTrivia.slice(trimmedTrivia.length);
-      context.report({
-        node: secondNode.node,
-        message,
-        fix: (fixes) => fixes.replaceTextRange(
-          [secondRootStart, firstRootEnd],
-          `${gapCode}${firstCode},${trimmedTrivia}${secondCode}${whitespaces}`,
-        ),
-      });
-    }
+    context.report({
+      node: secondNode.node,
+      message,
+      fix: fixNamedOrder(sourceCode, firstNode.node, secondNode.node, order),
+    });
   } else {
+    const firstRoot = findRootNode(firstNode.node);
+    const secondRoot = findRootNode(secondNode.node);
+    const firstRootStart = findStartOfLineWithComments(sourceCode, firstRoot);
+    const firstRootEnd = findEndOfLineWithComments(sourceCode, firstRoot);
+    const secondRootStart = findStartOfLineWithComments(sourceCode, secondRoot);
+    const secondRootEnd = findEndOfLineWithComments(sourceCode, secondRoot);
     const canFix = isExports || canReorderItems(firstRoot, secondRoot);
     let newCode = sourceCode.text.substring(secondRootStart, secondRootEnd);
 

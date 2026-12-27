@@ -430,6 +430,10 @@ Enforce ordering of names within imports and exports.
 If set to `true` or `{ enabled: true }`, _all_ named imports must be ordered according to [`alphabetize`][30].
 If set to `false` or `{ enabled: false }`, named imports can occur in any order.
 
+When sorting a multiline list, `--fix` keeps a single-line comment after a comma
+with the name on that line. If moving it could comment out the next name or the
+closing brace, the rule reports the ordering error without applying a fix.
+
 If set to `{ enabled: true, ... }`, and any of the properties `import`, `export`, `require`, or `cjsExports` are set to `false`, named ordering is disabled with respect to the following kind of expressions:
 
  - `import`:
