@@ -7,6 +7,52 @@ const ruleTester = new RuleTester();
 
 ruleTester.run('no-restricted-paths', rule, {
   valid: [].concat(
+    // negated glob in target: the excluded files are not in the zone
+    test({
+      code: 'import a from "../client/a.js"',
+      filename: testFilePath('./restricted-paths/server/b.js'),
+      options: [
+        {
+          zones: [
+            {
+              target: '!./tests/files/restricted-paths/server/**/*',
+              from: './tests/files/restricted-paths/client',
+            },
+          ],
+        },
+      ],
+    }),
+    // negated glob in from: the excluded files can be imported
+    test({
+      code: 'import a from "../client/a.js"',
+      filename: testFilePath('./restricted-paths/server/b.js'),
+      options: [
+        {
+          zones: [
+            {
+              target: './tests/files/restricted-paths/server',
+              from: '!./tests/files/restricted-paths/client/**/*',
+            },
+          ],
+        },
+      ],
+    }),
+    // leading extglob is not a negated glob
+    test({
+      code: 'import a from "../server/b.js"',
+      filename: testFilePath('./restricted-paths/client/a.js'),
+      options: [
+        {
+          basePath: testFilePath('./restricted-paths'),
+          zones: [
+            {
+              target: '!(client)/**/*',
+              from: './server',
+            },
+          ],
+        },
+      ],
+    }),
     test({
       code: 'import a from "../client/a.js"',
       filename: testFilePath('./restricted-paths/server/b.js'),
@@ -255,6 +301,73 @@ ruleTester.run('no-restricted-paths', rule, {
   ),
 
   invalid: [].concat(
+    // negated glob in target: every other file is in the zone
+    test({
+      code: 'import a from "../server/b.js"',
+      filename: testFilePath('./restricted-paths/client/a.js'),
+      options: [
+        {
+          zones: [
+            {
+              target: '!./tests/files/restricted-paths/server/**/*',
+              from: './tests/files/restricted-paths/server',
+            },
+          ],
+        },
+      ],
+      errors: [
+        {
+          message: 'Unexpected path "../server/b.js" imported in restricted zone.',
+          line: 1,
+          column: 15,
+        },
+      ],
+    }),
+    // negated glob in from: every other file is restricted
+    test({
+      code: 'import a from "./b.js"',
+      filename: testFilePath('./restricted-paths/server/c.js'),
+      options: [
+        {
+          zones: [
+            {
+              target: './tests/files/restricted-paths/server',
+              from: '!./tests/files/restricted-paths/client/**/*',
+            },
+          ],
+        },
+      ],
+      errors: [
+        {
+          message: 'Unexpected path "./b.js" imported in restricted zone.',
+          line: 1,
+          column: 15,
+        },
+      ],
+    }),
+    // leading extglob is not a negated glob
+    test({
+      code: 'import a from "../client/a.js"',
+      filename: testFilePath('./restricted-paths/server/b.js'),
+      options: [
+        {
+          basePath: testFilePath('./restricted-paths'),
+          zones: [
+            {
+              target: '!(client)/**/*',
+              from: './client',
+            },
+          ],
+        },
+      ],
+      errors: [
+        {
+          message: 'Unexpected path "../client/a.js" imported in restricted zone.',
+          line: 1,
+          column: 15,
+        },
+      ],
+    }),
     test({
       code: 'import b from "../server/b.js"; // 1',
       filename: testFilePath('./restricted-paths/client/a.js'),

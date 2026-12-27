@@ -13,6 +13,14 @@ const containsPath = (filepath, target) => {
   return relative === '' || !relative.startsWith('..');
 };
 
+// A leading `!` negates the whole glob, so it has to stay in front of the resolved path.
+// `!(` is not a negation: it starts an extglob, like `!(client)/**/*`.
+function resolvePattern(basePath, pattern) {
+  return (/^!(?!\()/).test(pattern)
+    ? `!${path.resolve(basePath, pattern.slice(1))}`
+    : path.resolve(basePath, pattern);
+}
+
 function isMatchingTargetPath(filename, targetPath) {
   if (isGlob(targetPath)) {
     const mm = new Minimatch(targetPath);
@@ -89,7 +97,7 @@ module.exports = {
     const currentFilename = getPhysicalFilename(context);
     const matchingZones = restrictedPaths.filter(
       (zone) => [].concat(zone.target)
-        .map((target) => path.resolve(basePath, target))
+        .map((target) => resolvePattern(basePath, target))
         .some((targetPath) => isMatchingTargetPath(currentFilename, targetPath)),
     );
 
@@ -205,7 +213,7 @@ module.exports = {
       const isGlobPattern = areGlobPatterns.every((isGlob) => isGlob);
 
       return allZoneFrom.map((singleZoneFrom) => {
-        const absoluteFrom = path.resolve(basePath, singleZoneFrom);
+        const absoluteFrom = resolvePattern(basePath, singleZoneFrom);
 
         if (isGlobPattern) {
           return computeGlobPatternPathValidator(absoluteFrom, zoneExcept);

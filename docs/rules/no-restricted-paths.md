@@ -30,6 +30,8 @@ Each zone consists of a `target`, a `from`, and optional `except` and `message` 
    - *Example: `except: './server/config'` this zone is allowed to import server config, even if it can't import other server code*
  - `message` - Optional. Displayed in case of rule violation.
 
+A glob pattern in `target` or `from` can start with `!` to match every file except the ones it describes. For example, `target: '!./client/**/*.stories.js'` applies the zone to all files but the stories in `client`. In an array, each pattern is matched on its own, so a negated pattern does not subtract from the patterns next to it.
+
 *Note: The `from` attribute is NOT matched literally against the import path string as it appears in the code. Instead, it's matched against the path to the imported file after it's been resolved against `basePath`.*
 
 ### Examples
