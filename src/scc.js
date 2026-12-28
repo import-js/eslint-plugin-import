@@ -1,6 +1,9 @@
 import calculateScc from '@rtsao/scc';
+import { getPhysicalFilename } from 'eslint-module-utils/contextCompat';
 import { hashObject } from 'eslint-module-utils/hash';
+import pkgUp from 'eslint-module-utils/pkgUp';
 import resolve from 'eslint-module-utils/resolve';
+import { isExternalModule } from './core/importType';
 import ExportMapBuilder from './exportMap/builder';
 import childContext from './exportMap/childContext';
 
@@ -11,38 +14,43 @@ export default class StronglyConnectedComponentsBuilder {
     cache = new Map();
   }
 
-  static get(source, context) {
+  static get(source, context, ignoreExternal) {
     const path = resolve(source, context);
     if (path == null) { return null; }
-    return StronglyConnectedComponentsBuilder.for(childContext(path, context));
+    return StronglyConnectedComponentsBuilder.for(childContext(path, context), {
+      externalContext: ignoreExternal ? context : undefined,
+    });
   }
 
-  static for(context) {
+  static for(context, { externalContext } = {}) {
+    // Which imports are external can change across packages in a monorepo.
+    const externalPackage = externalContext ? pkgUp({ cwd: getPhysicalFilename(externalContext) }) : null;
     const settingsHash = hashObject({
       settings: context.settings,
       parserOptions: context.parserOptions || context.languageOptions && context.languageOptions.parserOptions,
       parserPath: context.parserPath,
       languageOptions: context.languageOptions,
+      externalPackage,
     }).digest('hex');
     const cacheKey = context.path + settingsHash;
     if (cache.has(cacheKey)) {
       return cache.get(cacheKey);
     }
-    const scc = StronglyConnectedComponentsBuilder.calculate(context);
+    const scc = StronglyConnectedComponentsBuilder.calculate(context, externalPackage ? externalContext : null);
     const visitedFiles = Object.keys(scc);
     visitedFiles.forEach((filePath) => cache.set(filePath + settingsHash, scc));
     return scc;
   }
 
-  static calculate(context) {
+  static calculate(context, externalContext) {
     const exportMap = ExportMapBuilder.for(context);
-    const adjacencyList = this.exportMapToAdjacencyList(exportMap);
+    const adjacencyList = this.exportMapToAdjacencyList(exportMap, externalContext);
     const calculatedScc = calculateScc(adjacencyList);
     return StronglyConnectedComponentsBuilder.calculatedSccToPlainObject(calculatedScc);
   }
 
   /** @returns {Map<string, Set<string>>} for each dep, what are its direct deps */
-  static exportMapToAdjacencyList(initialExportMap) {
+  static exportMapToAdjacencyList(initialExportMap, externalContext) {
     const adjacencyList = new Map();
     // BFS
     function visitNode(exportMap) {
@@ -53,9 +61,11 @@ export default class StronglyConnectedComponentsBuilder {
         const from = exportMap.path;
         const to = importedPath;
 
-        // Ignore type-only imports, because we care only about SCCs of value imports
-        const toTraverse = [...v.declarations].filter(({ isOnlyImportingTypes }) => !isOnlyImportingTypes);
-        if (toTraverse.length === 0) { return; }
+        // A module can have both ignored and eligible imports to the same target.
+        const shouldTraverse = [...v.declarations].some(({ source, isOnlyImportingTypes }) => !isOnlyImportingTypes
+          && (!externalContext || !isExternalModule(source.value, to, externalContext)),
+        );
+        if (!shouldTraverse) { return; }
 
         if (!adjacencyList.has(from)) {
           adjacencyList.set(from, new Set());

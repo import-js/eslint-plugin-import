@@ -14,6 +14,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 - export a top-level `meta` object, matching the declared types, and strengthen the type tests ([#3169], thanks [@ljharb])
 
 ### Fixed
+- [`no-cycle`]: skip external dependency graphs when `ignoreExternal` is enabled ([#3255], thanks [@yifanwww] [@MajorPrime])
 - [`no-duplicates`]: fix `prefer-inline` autofix producing invalid syntax when an identifier named `from` is imported ([#3236], thanks [@DukeDeSouth] [@Quantaly])
 - [`no-duplicates`]: avoid false positives for TypeScript namespace and default type imports that cannot be merged ([#3195], thanks [@sjh9714] [@robyoder])
 - ExportMap: resolve export * as ns re-exports under modern parsers ([#3250], thanks [@rasmi] [@JounQin] [@butterybread])
@@ -1218,6 +1219,7 @@ for info on changes for earlier releases.
 [#3282]: https://github.com/import-js/eslint-plugin-import/pull/3282
 [#3276]: https://github.com/import-js/eslint-plugin-import/pull/3276
 [#3262]: https://github.com/import-js/eslint-plugin-import/pull/3262
+[#3255]: https://github.com/import-js/eslint-plugin-import/issues/3255
 [#3250]: https://github.com/import-js/eslint-plugin-import/pull/3250
 [#3230]: https://github.com/import-js/eslint-plugin-import/pull/3230
 [#3247]: https://github.com/import-js/eslint-plugin-import/pull/3247
@@ -2031,6 +2033,7 @@ for info on changes for earlier releases.
 [@lydell]: https://github.com/lydell
 [@magarcia]: https://github.com/magarcia
 [@magic-m-johnson]: https://github.com/magic-m-johnson
+[@MajorPrime]: https://github.com/MajorPrime
 [@Mairu]: https://github.com/Mairu
 [@malykhinvi]: https://github.com/malykhinvi
 [@manovotny]: https://github.com/manovotny
@@ -2163,6 +2166,7 @@ for info on changes for earlier releases.
 [@xpl]: https://github.com/xpl
 [@Xunnamius]: https://github.com/Xunnamius
 [@yesl-kim]: https://github.com/yesl-kim
+[@yifanwww]: https://github.com/yifanwww
 [@yndajas]: https://github.com/yndajas
 [@yordis]: https://github.com/yordis
 [@yp]: https://github.com/yp
