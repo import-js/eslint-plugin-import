@@ -59,6 +59,8 @@ folder layouts:
 
 ## Rule Details
 
+The `import/cache` lifetime also applies to dependency declarations read from `package.json`. Set it to `0` to pick up manifest edits on the next lint run in a long-lived editor process.
+
 Given the following `package.json`:
 
 ```json
