@@ -8,6 +8,21 @@ const ruleTester = new RuleTester();
 
 ruleTester.run('no-internal-modules', rule, {
   valid: [
+    test({
+      code: 'import "./plugin2/app/../internal"',
+      filename: testFilePath('./internal-modules/plugins/plugin.js'),
+      options: [{ allow: ['./plugin2/internal'] }],
+    }),
+    test({
+      code: 'export * from "./plugin2/app/index"',
+      filename: testFilePath('./internal-modules/plugins/plugin.js'),
+      options: [{ allow: ['./**'] }],
+    }),
+    test({
+      code: 'import "../api/service/index"',
+      filename: testFilePath('./internal-modules/plugins/plugin.js'),
+      options: [{ allow: ['../api/**'] }],
+    }),
     // imports
     test({
       code: 'import a from "./plugin2"',
@@ -173,6 +188,24 @@ ruleTester.run('no-internal-modules', rule, {
   ],
 
   invalid: [
+    test({
+      code: 'export * from "./plugin2/app/index"',
+      filename: testFilePath('./internal-modules/plugins/plugin.js'),
+      options: [{ forbid: ['./plugin2/**'] }],
+      errors: [{ message: 'Reaching to "./plugin2/app/index" is not allowed.' }],
+    }),
+    test({
+      code: 'import "./plugin2/../../api/service/index"',
+      filename: testFilePath('./internal-modules/plugins/plugin.js'),
+      options: [{ allow: ['./**'] }],
+      errors: [{ message: 'Reaching to "./plugin2/../../api/service/index" is not allowed.' }],
+    }),
+    test({
+      code: 'import "jquery/dist/jquery"',
+      filename: testFilePath('./internal-modules/plugins/plugin.js'),
+      options: [{ allow: ['./**'] }],
+      errors: [{ message: 'Reaching to "jquery/dist/jquery" is not allowed.' }],
+    }),
     // imports
     test({
       code: 'import "./plugin2/index.js";\nimport "./plugin2/app/index"',

@@ -1,4 +1,5 @@
 import minimatch from 'minimatch';
+import path from 'path';
 
 import resolve from 'eslint-module-utils/resolve';
 import importType from '../core/importType';
@@ -69,6 +70,19 @@ module.exports = {
         }, []);
     }
 
+    function matchesImportPath(importPath, steps, matches) {
+      const justSteps = steps.join('/');
+      if (matches(justSteps) || matches(`/${justSteps}`)) { return true; }
+
+      const specifier = normalizeSep(importPath);
+      if (!(/^\.\.?\//).test(specifier)) { return false; }
+
+      // Keep the relative prefix for patterns such as "./**", after resolving
+      // any ".." segments that might take the import outside this directory.
+      const relative = path.posix.normalize(specifier);
+      return matches(relative === '..' || relative.indexOf('../') === 0 ? relative : `./${relative}`);
+    }
+
     // test if reaching to this destination is allowed
     function reachingAllowed(importPath) {
       return allowRegexps.some((re) => re.test(importPath));
@@ -87,8 +101,7 @@ module.exports = {
 
       // before trying to resolve, see if the raw import (with relative
       // segments resolved) matches an allowed pattern
-      const justSteps = steps.join('/');
-      if (reachingAllowed(justSteps) || reachingAllowed(`/${justSteps}`)) { return false; }
+      if (matchesImportPath(importPath, steps, reachingAllowed)) { return false; }
 
       // if the import statement doesn't match directly, try to match the
       // resolved path if the import is resolvable
@@ -105,9 +118,7 @@ module.exports = {
 
       // before trying to resolve, see if the raw import (with relative
       // segments resolved) matches a forbidden pattern
-      const justSteps = steps.join('/');
-
-      if (reachingForbidden(justSteps) || reachingForbidden(`/${justSteps}`)) { return true; }
+      if (matchesImportPath(importPath, steps, reachingForbidden)) { return true; }
 
       // if the import statement doesn't match directly, try to match the
       // resolved path if the import is resolvable
