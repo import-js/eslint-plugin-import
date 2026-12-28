@@ -92,32 +92,41 @@ function forEachDeclarationIdentifier(declaration, cb) {
  */
 const importList = new Map();
 
-/**
- * List of exports per file.
- *
- * Represented by a two-level Map to an object of metadata. The upper-level Map
- * keys are the paths to the modules containing the exports, while the
- * lower-level Map keys are the specific identifiers or special AST node names
- * being exported. The leaf-level metadata object at the moment only contains a
- * `whereUsed` property, which contains a Set of paths to modules that import
- * the name.
- *
- * For example, if we have a file named bar.js containing the following exports:
- *
- *   const o2 = 'bar';
- *   export { o2 };
- *
- * And a file named foo.js containing the following import:
- *
- *   import { o2 } from './bar.js';
- *
- * Then we will have a structure that looks like:
- *
- *   Map { 'bar.js' => Map { 'o2' => { whereUsed: Set { 'foo.js' } } } }
- *
- * @type {Map<string, Map<string, object>>}
- */
+// File -> explicit exported names. Star re-exports are tracked as import edges.
 const exportList = new Map();
+
+// The reverse of importList, including names forwarded through star re-exports.
+const importers = new Map();
+
+function addImport(imports, target, name) {
+  if (!target) { return; }
+  let specifiers = imports.get(target);
+  if (!specifiers) {
+    specifiers = new Set();
+    imports.set(target, specifiers);
+  }
+  specifiers.add(name === DEFAULT ? IMPORT_DEFAULT_SPECIFIER : name);
+}
+
+function setImports(file, imports) {
+  const previous = importList.get(file);
+  if (previous) {
+    previous.forEach((_, target) => {
+      const targetImporters = importers.get(target);
+      targetImporters.delete(file);
+      if (!targetImporters.size) { importers.delete(target); }
+    });
+  }
+  imports.forEach((specifiers, target) => {
+    let targetImporters = importers.get(target);
+    if (!targetImporters) {
+      targetImporters = new Map();
+      importers.set(target, targetImporters);
+    }
+    targetImporters.set(file, specifiers);
+  });
+  importList.set(file, imports);
+}
 
 const visitorKeyMap = new Map();
 
@@ -162,9 +171,8 @@ function resolveFiles(src, ignoreExports, context) {
  * parse all source files and build up 2 maps containing the existing imports and exports
  */
 const prepareImportsAndExports = (srcFiles, context) => {
-  const exportAll = new Map();
   srcFiles.forEach((file) => {
-    const exports = new Map();
+    const exports = new Set();
     const imports = new Map();
     const currentExports = ExportMapBuilder.get(file, context);
     if (currentExports) {
@@ -177,113 +185,33 @@ const prepareImportsAndExports = (srcFiles, context) => {
       } = currentExports;
 
       visitorKeyMap.set(file, visitorKeys);
-      // dependencies === export * from
-      const currentExportAll = new Set();
       dependencies.forEach((getDependency) => {
         const dependency = getDependency();
-        if (dependency === null) {
-          return;
+        if (dependency) {
+          addImport(imports, dependency.path, EXPORT_ALL_DECLARATION);
         }
-
-        currentExportAll.add(dependency.path);
       });
-      exportAll.set(file, currentExportAll);
 
       reexports.forEach((value, key) => {
-        if (key === DEFAULT) {
-          exports.set(IMPORT_DEFAULT_SPECIFIER, { whereUsed: new Set() });
-        } else {
-          exports.set(key, { whereUsed: new Set() });
-        }
+        exports.add(key);
         const reexport = value.getImport();
-        if (!reexport) {
-          return;
+        if (reexport) {
+          addImport(imports, reexport.path, value.local);
         }
-        let localImport = imports.get(reexport.path);
-        let currentValue;
-        if (value.local === DEFAULT) {
-          currentValue = IMPORT_DEFAULT_SPECIFIER;
-        } else {
-          currentValue = value.local;
-        }
-        if (typeof localImport !== 'undefined') {
-          localImport = new Set([...localImport, currentValue]);
-        } else {
-          localImport = new Set([currentValue]);
-        }
-        imports.set(reexport.path, localImport);
       });
 
-      localImportList.forEach((value, key) => {
-        if (isNodeModule(key)) {
-          return;
-        }
-        const localImport = imports.get(key) || new Set();
+      localImportList.forEach((value, target) => {
+        if (isNodeModule(target)) { return; }
         value.declarations.forEach(({ importedSpecifiers }) => {
-          importedSpecifiers.forEach((specifier) => {
-            localImport.add(specifier);
-          });
+          importedSpecifiers.forEach((specifier) => addImport(imports, target, specifier));
         });
-        imports.set(key, localImport);
       });
-      importList.set(file, imports);
 
-      // build up export list only, if file is not ignored
-      if (ignoredFiles.has(file)) {
-        return;
-      }
-      namespace.forEach((value, key) => {
-        if (key === DEFAULT) {
-          exports.set(IMPORT_DEFAULT_SPECIFIER, { whereUsed: new Set() });
-        } else {
-          exports.set(key, { whereUsed: new Set() });
-        }
-      });
+      namespace.forEach((_, name) => exports.add(name));
     }
-    exports.set(EXPORT_ALL_DECLARATION, { whereUsed: new Set() });
-    exports.set(IMPORT_NAMESPACE_SPECIFIER, { whereUsed: new Set() });
-    exportList.set(file, exports);
-  });
-  exportAll.forEach((value, key) => {
-    value.forEach((val) => {
-      const currentExports = exportList.get(val);
-      if (currentExports) {
-        const currentExport = currentExports.get(EXPORT_ALL_DECLARATION);
-        currentExport.whereUsed.add(key);
-      }
-    });
-  });
-};
 
-/**
- * traverse through all imports and add the respective path to the whereUsed-list
- * of the corresponding export
- */
-const determineUsage = () => {
-  importList.forEach((listValue, listKey) => {
-    listValue.forEach((value, key) => {
-      const exports = exportList.get(key);
-      if (typeof exports !== 'undefined') {
-        value.forEach((currentImport) => {
-          let specifier;
-          if (currentImport === IMPORT_NAMESPACE_SPECIFIER) {
-            specifier = IMPORT_NAMESPACE_SPECIFIER;
-          } else if (currentImport === IMPORT_DEFAULT_SPECIFIER) {
-            specifier = IMPORT_DEFAULT_SPECIFIER;
-          } else {
-            specifier = currentImport;
-          }
-          if (typeof specifier !== 'undefined') {
-            const exportStatement = exports.get(specifier);
-            if (typeof exportStatement !== 'undefined') {
-              const { whereUsed } = exportStatement;
-              whereUsed.add(listKey);
-              exports.set(specifier, { whereUsed });
-            }
-          }
-        });
-      }
-    });
+    setImports(file, imports);
+    exportList.set(file, exports);
   });
 };
 
@@ -312,22 +240,20 @@ const doPreparation = (src, ignoreExports, context) => {
   }
 
   importList.clear();
+  importers.clear();
   exportList.clear();
   ignoredFiles.clear();
   filesOutsideSrc.clear();
 
   srcFiles = resolveFiles(getSrc(src), ignoreExports, context);
   prepareImportsAndExports(srcFiles, context);
-  determineUsage();
   lastPrepareKey = prepareKey;
 };
 
-const newNamespaceImportExists = (specifiers) => specifiers.some(({ type }) => type === IMPORT_NAMESPACE_SPECIFIER);
-
-const newDefaultImportExists = (specifiers) => specifiers.some(({ type }) => type === IMPORT_DEFAULT_SPECIFIER);
-
 const fileIsInPkg = (file) => {
   const { path, pkg } = readPkgUp({ cwd: file });
+  if (!path || !pkg || pkg.private === true) { return false; }
+
   const basePath = dirname(path);
 
   const checkPkgFieldString = (pkgField) => {
@@ -354,10 +280,6 @@ const fileIsInPkg = (file) => {
     }
   };
 
-  if (pkg.private === true) {
-    return false;
-  }
-
   if (pkg.bin) {
     if (checkPkgField(pkg.bin)) {
       return true;
@@ -376,6 +298,35 @@ const fileIsInPkg = (file) => {
     }
   }
 
+  return false;
+};
+
+const isExportUsed = (file, name) => {
+  const key = name === DEFAULT ? IMPORT_DEFAULT_SPECIFIER : name;
+  const reachable = new Set([file]);
+  for (const target of reachable) {
+    const targetImporters = importers.get(target);
+    if (!targetImporters) { continue; }
+
+    for (const [importer, specifiers] of targetImporters) {
+      if (specifiers.has(key) || specifiers.has(IMPORT_NAMESPACE_SPECIFIER)) {
+        return true;
+      }
+
+      // A star re-export does not forward default or override an explicit export.
+      if (
+        key !== IMPORT_DEFAULT_SPECIFIER
+        && specifiers.has(EXPORT_ALL_DECLARATION)
+        && !reachable.has(importer)
+        && !exportList.get(importer).has(name)
+      ) {
+        if (ignoredFiles.has(importer) || fileIsInPkg(importer)) {
+          return true;
+        }
+        reachable.add(importer);
+      }
+    }
+  }
   return false;
 };
 
@@ -464,19 +415,10 @@ module.exports = {
         return;
       }
 
-      const exportCount = exportList.get(file);
-      const exportAll = exportCount.get(EXPORT_ALL_DECLARATION);
-      const namespaceImports = exportCount.get(IMPORT_NAMESPACE_SPECIFIER);
-
-      exportCount.delete(EXPORT_ALL_DECLARATION);
-      exportCount.delete(IMPORT_NAMESPACE_SPECIFIER);
-      if (exportCount.size < 1) {
-        // node.body[0] === 'undefined' only happens, if everything is commented out in the file
-        // being linted
-        context.report(node.body[0] ? node.body[0] : node, 'No exports found');
+      if (!exportList.get(file).size) {
+        // node.body[0] is undefined when the file contains only comments.
+        context.report(node.body[0] || node, 'No exports found');
       }
-      exportCount.set(EXPORT_ALL_DECLARATION, exportAll);
-      exportCount.set(IMPORT_NAMESPACE_SPECIFIER, namespaceImports);
     };
 
     const checkUsage = (node, exportedValue, isTypeExport) => {
@@ -509,171 +451,46 @@ module.exports = {
         }
       }
 
-      exports = exportList.get(file);
-
-      if (!exports) {
-        console.error(`file \`${file}\` has no exports. Please update to the latest, and if it still happens, report this on https://github.com/import-js/eslint-plugin-import/issues/2866!`);
-      }
-
-      // special case: export * from
-      const exportAll = exports.get(EXPORT_ALL_DECLARATION);
-      if (typeof exportAll !== 'undefined' && exportedValue !== IMPORT_DEFAULT_SPECIFIER) {
-        if (exportAll.whereUsed.size > 0) {
-          return;
-        }
-      }
-
-      // special case: namespace import
-      const namespaceImports = exports.get(IMPORT_NAMESPACE_SPECIFIER);
-      if (typeof namespaceImports !== 'undefined') {
-        if (namespaceImports.whereUsed.size > 0) {
-          return;
-        }
-      }
-
-      // exportsList will always map any imported value of 'default' to 'ImportDefaultSpecifier'
-      const exportsKey = exportedValue === DEFAULT ? IMPORT_DEFAULT_SPECIFIER : exportedValue;
-
-      const exportStatement = exports.get(exportsKey);
-
-      const value = exportsKey === IMPORT_DEFAULT_SPECIFIER ? DEFAULT : exportsKey;
-
-      if (typeof exportStatement !== 'undefined') {
-        if (exportStatement.whereUsed.size < 1) {
-          context.report(
-            node,
-            `exported declaration '${value}' not used within other modules`,
-          );
-        }
-      } else {
-        context.report(
-          node,
-          `exported declaration '${value}' not used within other modules`,
-        );
+      if (!isExportUsed(file, exportedValue)) {
+        const name = exportedValue === IMPORT_DEFAULT_SPECIFIER ? DEFAULT : exportedValue;
+        context.report(node, `exported declaration '${name}' not used within other modules`);
       }
     };
 
-    /**
-     * only useful for tools like vscode-eslint
-     *
-     * update lists of existing exports during runtime
-     */
     const updateExportUsage = (node) => {
-      if (ignoredFiles.has(file)) {
-        return;
-      }
+      const exports = new Set();
 
-      let exports = exportList.get(file);
-
-      // new module has been created during runtime
-      // include it in further processing
-      if (typeof exports === 'undefined') {
-        exports = new Map();
-      }
-
-      const newExports = new Map();
-      const newExportIdentifiers = new Set();
-
-      node.body.forEach(({ type, declaration, specifiers }) => {
+      node.body.forEach(({ type, declaration, specifiers, exported }) => {
         if (type === EXPORT_DEFAULT_DECLARATION) {
-          newExportIdentifiers.add(IMPORT_DEFAULT_SPECIFIER);
+          exports.add(DEFAULT);
         }
         if (type === EXPORT_NAMED_DECLARATION) {
-          if (specifiers.length > 0) {
-            specifiers.forEach((specifier) => {
-              if (specifier.exported) {
-                newExportIdentifiers.add(specifier.exported.name || specifier.exported.value);
-              }
-            });
-          }
-          forEachDeclarationIdentifier(declaration, (name) => {
-            newExportIdentifiers.add(name);
+          specifiers.forEach(({ exported }) => {
+            if (exported) { exports.add(exported.name || exported.value); }
           });
+          forEachDeclarationIdentifier(declaration, (name) => exports.add(name));
+        }
+        if (type === EXPORT_ALL_DECLARATION && exported) {
+          exports.add(exported.name || exported.value);
         }
       });
-
-      // old exports exist within list of new exports identifiers: add to map of new exports
-      exports.forEach((value, key) => {
-        if (newExportIdentifiers.has(key)) {
-          newExports.set(key, value);
-        }
-      });
-
-      // new export identifiers added: add to map of new exports
-      newExportIdentifiers.forEach((key) => {
-        if (!exports.has(key)) {
-          newExports.set(key, { whereUsed: new Set() });
-        }
-      });
-
-      // preserve information about namespace imports
-      const exportAll = exports.get(EXPORT_ALL_DECLARATION);
-      let namespaceImports = exports.get(IMPORT_NAMESPACE_SPECIFIER);
-
-      if (typeof namespaceImports === 'undefined') {
-        namespaceImports = { whereUsed: new Set() };
-      }
-
-      newExports.set(EXPORT_ALL_DECLARATION, exportAll);
-      newExports.set(IMPORT_NAMESPACE_SPECIFIER, namespaceImports);
-      exportList.set(file, newExports);
+      exportList.set(file, exports);
     };
 
     /**
-     * only useful for tools like vscode-eslint
-     *
-     * update lists of existing imports during runtime
+     * Refresh the dependency snapshot when an editor lints a changed module.
      */
     const updateImportUsage = (node) => {
       if (!unusedExports) {
         return;
       }
 
-      let oldImportPaths = importList.get(file);
-      if (typeof oldImportPaths === 'undefined') {
-        oldImportPaths = new Map();
-      }
-
-      const oldNamespaceImports = new Set();
-      const newNamespaceImports = new Set();
-
-      const oldExportAll = new Set();
-      const newExportAll = new Set();
-
-      const oldDefaultImports = new Set();
-      const newDefaultImports = new Set();
-
-      const oldImports = new Map();
-      const newImports = new Map();
-      oldImportPaths.forEach((value, key) => {
-        if (value.has(EXPORT_ALL_DECLARATION)) {
-          oldExportAll.add(key);
-        }
-        if (value.has(IMPORT_NAMESPACE_SPECIFIER)) {
-          oldNamespaceImports.add(key);
-        }
-        if (value.has(IMPORT_DEFAULT_SPECIFIER)) {
-          oldDefaultImports.add(key);
-        }
-        value.forEach((val) => {
-          if (
-            val !== IMPORT_NAMESPACE_SPECIFIER
-            && val !== IMPORT_DEFAULT_SPECIFIER
-          ) {
-            oldImports.set(val, key);
-          }
-        });
-      });
+      const imports = new Map();
 
       function processDynamicImport(source) {
-        if (source.type !== 'Literal') {
-          return null;
+        if (source.type === 'Literal') {
+          addImport(imports, resolve(source.value, context), IMPORT_NAMESPACE_SPECIFIER);
         }
-        const p = resolve(source.value, context);
-        if (p == null) {
-          return null;
-        }
-        newNamespaceImports.add(p);
       }
 
       visit(node, visitorKeyMap.get(file), {
@@ -687,226 +504,30 @@ module.exports = {
         },
       });
 
-      node.body.forEach((astNode) => {
-        let resolvedPath;
+      node.body.forEach(({ type, specifiers, source, exported }) => {
+        if (!source) { return; }
 
-        // support for export { value } from 'module'
-        if (astNode.type === EXPORT_NAMED_DECLARATION) {
-          if (astNode.source) {
-            resolvedPath = resolve(astNode.source.raw.replace(/('|")/g, ''), context);
-            astNode.specifiers.forEach((specifier) => {
-              const name = specifier.local.name || specifier.local.value;
-              if (name === DEFAULT) {
-                newDefaultImports.add(resolvedPath);
-              } else {
-                newImports.set(name, resolvedPath);
-              }
-            });
-          }
-        }
+        const target = resolve(source.value, context);
+        if (!target || isNodeModule(target)) { return; }
 
-        if (astNode.type === EXPORT_ALL_DECLARATION) {
-          resolvedPath = resolve(astNode.source.raw.replace(/('|")/g, ''), context);
-          newExportAll.add(resolvedPath);
-        }
-
-        if (astNode.type === IMPORT_DECLARATION) {
-          resolvedPath = resolve(astNode.source.raw.replace(/('|")/g, ''), context);
-          if (!resolvedPath) {
-            return;
-          }
-
-          if (isNodeModule(resolvedPath)) {
-            return;
-          }
-
-          if (newNamespaceImportExists(astNode.specifiers)) {
-            newNamespaceImports.add(resolvedPath);
-          }
-
-          if (newDefaultImportExists(astNode.specifiers)) {
-            newDefaultImports.add(resolvedPath);
-          }
-
-          astNode.specifiers
-            .filter((specifier) => specifier.type !== IMPORT_DEFAULT_SPECIFIER && specifier.type !== IMPORT_NAMESPACE_SPECIFIER)
-            .forEach((specifier) => {
-              newImports.set(specifier.imported.name || specifier.imported.value, resolvedPath);
-            });
+        if (type === EXPORT_ALL_DECLARATION) {
+          addImport(
+            imports,
+            target,
+            exported ? IMPORT_NAMESPACE_SPECIFIER : EXPORT_ALL_DECLARATION,
+          );
+        } else if (type === EXPORT_NAMED_DECLARATION) {
+          specifiers.forEach(({ local }) => {
+            addImport(imports, target, local ? local.name || local.value : IMPORT_NAMESPACE_SPECIFIER);
+          });
+        } else if (type === IMPORT_DECLARATION) {
+          specifiers.forEach(({ type: specifierType, imported }) => {
+            addImport(imports, target, imported ? imported.name || imported.value : specifierType);
+          });
         }
       });
 
-      newExportAll.forEach((value) => {
-        if (!oldExportAll.has(value)) {
-          let imports = oldImportPaths.get(value);
-          if (typeof imports === 'undefined') {
-            imports = new Set();
-          }
-          imports.add(EXPORT_ALL_DECLARATION);
-          oldImportPaths.set(value, imports);
-
-          let exports = exportList.get(value);
-          let currentExport;
-          if (typeof exports !== 'undefined') {
-            currentExport = exports.get(EXPORT_ALL_DECLARATION);
-          } else {
-            exports = new Map();
-            exportList.set(value, exports);
-          }
-
-          if (typeof currentExport !== 'undefined') {
-            currentExport.whereUsed.add(file);
-          } else {
-            const whereUsed = new Set();
-            whereUsed.add(file);
-            exports.set(EXPORT_ALL_DECLARATION, { whereUsed });
-          }
-        }
-      });
-
-      oldExportAll.forEach((value) => {
-        if (!newExportAll.has(value)) {
-          const imports = oldImportPaths.get(value);
-          imports.delete(EXPORT_ALL_DECLARATION);
-
-          const exports = exportList.get(value);
-          if (typeof exports !== 'undefined') {
-            const currentExport = exports.get(EXPORT_ALL_DECLARATION);
-            if (typeof currentExport !== 'undefined') {
-              currentExport.whereUsed.delete(file);
-            }
-          }
-        }
-      });
-
-      newDefaultImports.forEach((value) => {
-        if (!oldDefaultImports.has(value)) {
-          let imports = oldImportPaths.get(value);
-          if (typeof imports === 'undefined') {
-            imports = new Set();
-          }
-          imports.add(IMPORT_DEFAULT_SPECIFIER);
-          oldImportPaths.set(value, imports);
-
-          let exports = exportList.get(value);
-          let currentExport;
-          if (typeof exports !== 'undefined') {
-            currentExport = exports.get(IMPORT_DEFAULT_SPECIFIER);
-          } else {
-            exports = new Map();
-            exportList.set(value, exports);
-          }
-
-          if (typeof currentExport !== 'undefined') {
-            currentExport.whereUsed.add(file);
-          } else {
-            const whereUsed = new Set();
-            whereUsed.add(file);
-            exports.set(IMPORT_DEFAULT_SPECIFIER, { whereUsed });
-          }
-        }
-      });
-
-      oldDefaultImports.forEach((value) => {
-        if (!newDefaultImports.has(value)) {
-          const imports = oldImportPaths.get(value);
-          imports.delete(IMPORT_DEFAULT_SPECIFIER);
-
-          const exports = exportList.get(value);
-          if (typeof exports !== 'undefined') {
-            const currentExport = exports.get(IMPORT_DEFAULT_SPECIFIER);
-            if (typeof currentExport !== 'undefined') {
-              currentExport.whereUsed.delete(file);
-            }
-          }
-        }
-      });
-
-      newNamespaceImports.forEach((value) => {
-        if (!oldNamespaceImports.has(value)) {
-          let imports = oldImportPaths.get(value);
-          if (typeof imports === 'undefined') {
-            imports = new Set();
-          }
-          imports.add(IMPORT_NAMESPACE_SPECIFIER);
-          oldImportPaths.set(value, imports);
-
-          let exports = exportList.get(value);
-          let currentExport;
-          if (typeof exports !== 'undefined') {
-            currentExport = exports.get(IMPORT_NAMESPACE_SPECIFIER);
-          } else {
-            exports = new Map();
-            exportList.set(value, exports);
-          }
-
-          if (typeof currentExport !== 'undefined') {
-            currentExport.whereUsed.add(file);
-          } else {
-            const whereUsed = new Set();
-            whereUsed.add(file);
-            exports.set(IMPORT_NAMESPACE_SPECIFIER, { whereUsed });
-          }
-        }
-      });
-
-      oldNamespaceImports.forEach((value) => {
-        if (!newNamespaceImports.has(value)) {
-          const imports = oldImportPaths.get(value);
-          imports.delete(IMPORT_NAMESPACE_SPECIFIER);
-
-          const exports = exportList.get(value);
-          if (typeof exports !== 'undefined') {
-            const currentExport = exports.get(IMPORT_NAMESPACE_SPECIFIER);
-            if (typeof currentExport !== 'undefined') {
-              currentExport.whereUsed.delete(file);
-            }
-          }
-        }
-      });
-
-      newImports.forEach((value, key) => {
-        if (!oldImports.has(key)) {
-          let imports = oldImportPaths.get(value);
-          if (typeof imports === 'undefined') {
-            imports = new Set();
-          }
-          imports.add(key);
-          oldImportPaths.set(value, imports);
-
-          let exports = exportList.get(value);
-          let currentExport;
-          if (typeof exports !== 'undefined') {
-            currentExport = exports.get(key);
-          } else {
-            exports = new Map();
-            exportList.set(value, exports);
-          }
-
-          if (typeof currentExport !== 'undefined') {
-            currentExport.whereUsed.add(file);
-          } else {
-            const whereUsed = new Set();
-            whereUsed.add(file);
-            exports.set(key, { whereUsed });
-          }
-        }
-      });
-
-      oldImports.forEach((value, key) => {
-        if (!newImports.has(key)) {
-          const imports = oldImportPaths.get(value);
-          imports.delete(key);
-
-          const exports = exportList.get(value);
-          if (typeof exports !== 'undefined') {
-            const currentExport = exports.get(key);
-            if (typeof currentExport !== 'undefined') {
-              currentExport.whereUsed.delete(file);
-            }
-          }
-        }
-      });
+      setImports(file, imports);
     };
 
     return {

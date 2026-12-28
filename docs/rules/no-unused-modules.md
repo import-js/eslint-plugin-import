@@ -8,6 +8,11 @@ Reports:
  - individual exports not being statically `import`ed or `require`ed from other modules in the same project
  - dynamic imports are supported if argument is a literal string
 
+A star re-export forwards named exports. A forwarded name counts as used when a
+consumer imports it, or when it reaches a public package entry point or a file
+listed in `ignoreExports`. Importing a namespace counts as using its forwarded
+names. Default exports must be forwarded explicitly.
+
 ## Rule Details
 
 ### Usage

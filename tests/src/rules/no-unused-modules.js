@@ -56,6 +56,69 @@ const unusedExportsJsxOptions = [{
   ignoreExports: undefined,
 }];
 
+describe('usage through star re-exports', () => {
+  const leaf = testFilePath('./star-reexports/leaf.js');
+  const nested = testFilePath('./star-reexports/nested.js');
+  const consumer = testFilePath('./star-reexports/consumer.js');
+  const source = fs.readFileSync(leaf, 'utf8');
+  const options = [{ unusedExports: true, src: [testFilePath('./star-reexports/*.js')] }];
+  const unused = (name) => error(`exported declaration '${name}' not used within other modules`);
+
+  ruleTester.run('no-unused-modules', rule, {
+    valid: [],
+    invalid: [
+      test({
+        filename: leaf,
+        code: source,
+        options,
+        errors: [unused('unused'), unused('shadowed'), unused('default')],
+      }),
+    ],
+  });
+
+  ruleTester.run('no-unused-modules', rule, {
+    valid: [
+      test({
+        filename: consumer,
+        code: "import * as values from './nested';",
+        options,
+      }),
+    ],
+    invalid: [
+      test({
+        filename: leaf,
+        code: source,
+        options,
+        errors: [unused('shadowed'), unused('default')],
+      }),
+    ],
+  });
+
+  ruleTester.run('no-unused-modules', rule, {
+    valid: [test({ filename: consumer, code: '/* import removed */', options })],
+    invalid: [
+      test({
+        filename: leaf,
+        code: source,
+        options,
+        errors: [unused('used'), unused('unused'), unused('shadowed'), unused('default')],
+      }),
+    ],
+  });
+
+  ruleTester.run('no-unused-modules', rule, {
+    valid: [],
+    invalid: [
+      test({
+        filename: leaf,
+        code: source,
+        options: [{ ...options[0], ignoreExports: [nested] }],
+        errors: [unused('shadowed'), unused('default')],
+      }),
+    ],
+  });
+});
+
 // tests for missing exports
 ruleTester.run('no-unused-modules', rule, {
   valid: [
@@ -224,7 +287,11 @@ ruleTester.run('no-unused-modules', rule, {
       options: unusedExportsOptions,
       code: `const n0 = 'n0'; const n1 = 42; export { n0, n1 }; export default () => {}`,
       filename: testFilePath('./no-unused-modules/file-n.js'),
-      errors: [error(`exported declaration 'default' not used within other modules`)],
+      errors: [
+        error(`exported declaration 'n0' not used within other modules`),
+        error(`exported declaration 'n1' not used within other modules`),
+        error(`exported declaration 'default' not used within other modules`),
+      ],
     }),
   ],
 });
@@ -642,7 +709,11 @@ ruleTester.run('no-unused-modules', rule, {
       options: unusedExportsOptions,
       code: 'const m0 = 5; const m = 10; export { m0 as m1, m }; export default () => {}',
       filename: testFilePath('./no-unused-modules/file-m.js'),
-      errors: [error(`exported declaration 'default' not used within other modules`)],
+      errors: [
+        error(`exported declaration 'm1' not used within other modules`),
+        error(`exported declaration 'm' not used within other modules`),
+        error(`exported declaration 'default' not used within other modules`),
+      ],
     }),
   ],
 });
@@ -793,7 +864,7 @@ describe('test behavior for new file', () => {
     invalid: [],
   });
 
-  // export * only considers named imports. default imports still need to be reported
+  // A star re-export without an importer does not use named or default exports.
   ruleTester.run('no-unused-modules', rule, {
     valid: [
       test({
@@ -813,19 +884,23 @@ describe('test behavior for new file', () => {
         options: unusedExportsOptions,
         code: `export const z = 'z';export default () => {}`,
         filename: testFilePath('./no-unused-modules/file-added-0.js'),
-        errors: [error(`exported declaration 'default' not used within other modules`)],
+        errors: [
+          error(`exported declaration 'z' not used within other modules`),
+          error(`exported declaration 'default' not used within other modules`),
+        ],
       }),
     ],
   });
   ruleTester.run('no-unused-modules', rule, {
-    valid: [
+    valid: [],
+    invalid: [
       test({
         options: unusedExportsOptions,
         code: `export const a = 2`,
         filename: testFilePath('./no-unused-modules/file-added-0.js'),
+        errors: [error(`exported declaration 'a' not used within other modules`)],
       }),
     ],
-    invalid: [],
   });
 
   // remove export *. all exports need to be reported
@@ -867,7 +942,10 @@ describe('test behavior for new file', () => {
           options: unusedExportsOptions,
           code: `export const z = 'z';export default () => {}`,
           filename: testFilePath('./no-unused-modules/file-added-1.js'),
-          errors: [error(`exported declaration 'default' not used within other modules`)],
+          errors: [
+            error(`exported declaration 'z' not used within other modules`),
+            error(`exported declaration 'default' not used within other modules`),
+          ],
         }),
       ],
     });
