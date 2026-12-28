@@ -95,16 +95,6 @@ function isExternalPath(path, context) {
   });
 }
 
-function isInternalPath(path, context) {
-  if (!path) {
-    return false;
-  }
-  // A resolved path that is not classified as external is internal.
-  // This correctly handles aliases and monorepo siblings that resolve to paths
-  // outside the package root but are not in any external module folder (e.g., node_modules).
-  return !isExternalPath(path, context);
-}
-
 function isExternalLookingName(name) {
   return isModule(name) || isScoped(name);
 }
@@ -146,7 +136,8 @@ function typeTest(name, context, path) {
   // Symlinked external modules may realpath outside node_modules.
   // Check if the base module exists in any external module folder.
   if (path && isExternalLookingName(name) && isInExternalModuleFolder(name, context)) { return 'external'; }
-  if (isInternalPath(path, context)) { return 'internal'; }
+  // Any remaining resolved path is internal, including aliases and monorepo siblings.
+  if (path) { return 'internal'; }
   if (isExternalLookingName(name)) { return 'external'; }
   return 'unknown';
 }
