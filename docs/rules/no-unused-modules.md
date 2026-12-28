@@ -30,8 +30,23 @@ This rule takes the following option:
  - **`missingExports`**: if `true`, files without any exports are reported (defaults to `false`)
  - **`unusedExports`**: if `true`, exports without any static usage within other modules are reported (defaults to `false`)
  - **`ignoreUnusedTypeExports`**: if `true`, TypeScript type exports without any static usage within other modules are ignored (defaults to `false` and has no effect unless `unusedExports` is `true`)
- - **`src`**: an array with files/paths to be analyzed. It only applies to unused exports. Defaults to `process.cwd()`, if not provided
+ - **`src`**: an array of files, directories, or globs to analyze for unused exports. A glob starting with `!` excludes matching files and their imports from that analysis. If `src` is omitted or contains only exclusions, the working directory is used
  - **`ignoreExports`**: an array with files/paths for which unused exports will not be reported (e.g module entry points in a published package)
+
+To report exports used only by tests, exclude the test files from `src`. Use
+`ignoreExports` for public entry points whose imports and re-exports should
+still count as usage.
+
+```json
+{
+  "rules": {
+    "import/no-unused-modules": ["error", {
+      "unusedExports": true,
+      "src": ["src", "!src/**/*.test.js"]
+    }]
+  }
+}
+```
 
 ### Example for missing exports
 

@@ -1005,6 +1005,40 @@ describe('do not report missing export for ignored file', () => {
   });
 });
 
+describe('negated src patterns', () => {
+  const dir = testFilePath('./no-unused-modules/src-exclusions');
+  const feature = path.join(dir, 'feature.js');
+  const testFile = path.join(dir, 'feature.test.js');
+  const options = [{
+    unusedExports: true,
+    src: [dir, `!${dir}/**/*.test.js`],
+  }];
+
+  ruleTester.run('no-unused-modules', rule, {
+    valid: [
+      test({
+        options: [{ ...options[0], src: [dir] }],
+        code: fs.readFileSync(feature, 'utf8'),
+        filename: feature,
+      }),
+      // Visit the excluded file before checking whether its imports count as usage.
+      test({
+        options,
+        code: fs.readFileSync(testFile, 'utf8'),
+        filename: testFile,
+      }),
+    ],
+    invalid: [
+      test({
+        options,
+        code: fs.readFileSync(feature, 'utf8'),
+        filename: feature,
+        errors: [error("exported declaration 'onlyUsedByTest' not used within other modules")],
+      }),
+    ],
+  });
+});
+
 // lint file not available in `src`
 ruleTester.run('no-unused-modules', rule, {
   valid: [

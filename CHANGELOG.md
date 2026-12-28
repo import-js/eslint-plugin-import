@@ -7,6 +7,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 ## [Unreleased]
 
 ### Added
+- [`no-unused-modules`]: support exclusion globs in `src` for unused exports analysis ([#2976], thanks [@ziserman])
 - support eslint v10 ([#3230], thanks [@rasmi])
 - [`no-deprecated`]: detect `@deprecated` on default-exported identifier declarations ([#3247], thanks [@mixelburg] [@etyrrell22])
 - [`consistent-type-specifier-style`]: add `prefer-top-level-if-only-type-imports` option ([#3210], thanks [@aldeed])
@@ -1276,6 +1277,7 @@ for info on changes for earlier releases.
 [#2987]: https://github.com/import-js/eslint-plugin-import/pull/2987
 [#2985]: https://github.com/import-js/eslint-plugin-import/pull/2985
 [#2982]: https://github.com/import-js/eslint-plugin-import/pull/2982
+[#2976]: https://github.com/import-js/eslint-plugin-import/issues/2976
 [#2952]: https://github.com/import-js/eslint-plugin-import/pull/2952
 [#2944]: https://github.com/import-js/eslint-plugin-import/pull/2944
 [#2942]: https://github.com/import-js/eslint-plugin-import/pull/2942
@@ -2167,4 +2169,5 @@ for info on changes for earlier releases.
 [@yordis]: https://github.com/yordis
 [@yp]: https://github.com/yp
 [@Zamiell]: https://github.com/Zamiell
+[@ziserman]: https://github.com/ziserman
 [@zloirock]: https://github.com/zloirock

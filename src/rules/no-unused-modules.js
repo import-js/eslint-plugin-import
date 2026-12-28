@@ -11,11 +11,12 @@ import {
 import { getFileExtensions } from 'eslint-module-utils/ignore';
 import resolve from 'eslint-module-utils/resolve';
 import visit from 'eslint-module-utils/visit';
-import { dirname, join } from 'path';
+import { dirname, join, resolve as resolvePath } from 'path';
 import readPkgUp from 'eslint-module-utils/readPkgUp';
 import values from 'object.values';
 import includes from 'array-includes';
 import flatMap from 'array.prototype.flatmap';
+import minimatch from 'minimatch';
 
 import ExportMapBuilder from '../exportMap/builder';
 import recursivePatternCapture from '../exportMap/patternCapture';
@@ -124,13 +125,15 @@ const visitorKeyMap = new Map();
 /** @type {Set<string>} */
 const ignoredFiles = new Set();
 const filesOutsideSrc = new Set();
+let srcExclusions = [];
 
 const isNodeModule = (path) => (/\/(node_modules)\//).test(path);
+const isNegatedSrcPattern = (pattern) => pattern[0] === '!' && !pattern.startsWith('!(');
+const normalizeGlobPath = (file) => file.replace(/\\/g, '/');
+const isExcludedFromSrc = (file) => srcExclusions.some((pattern) => pattern.match(normalizeGlobPath(file)));
 
 /**
- * read all files matching the patterns in src and ignoreExports
- *
- * return all files matching src pattern, which are not matching the ignoreExports pattern
+ * Resolve source files and record the files exempt from unused-export reports.
  * @type {(src: string, ignoreExports: string, context: import('eslint').Rule.RuleContext) => Set<string>}
  */
 function resolveFiles(src, ignoreExports, context) {
@@ -138,7 +141,9 @@ function resolveFiles(src, ignoreExports, context) {
 
   const cwd = getCWD(context);
 
-  const srcFileList = listFilesToProcess(src, extensions, { cwd });
+  const included = src.filter((pattern) => !isNegatedSrcPattern(pattern));
+  const patterns = included.length === 0 && src.length > 0 ? [cwd || process.cwd()] : included;
+  const srcFileList = listFilesToProcess(patterns, extensions, { cwd });
 
   // prepare list of ignored files
   const ignoredFilesList = listFilesToProcess(ignoreExports, extensions, { cwd });
@@ -155,7 +160,7 @@ function resolveFiles(src, ignoreExports, context) {
     ? srcFileList.filter((filePath) => !isNodeModule(filePath))
     : flatMap(srcFileList, ({ filename }) => isNodeModule(filename) ? [] : filename);
 
-  return new Set(resolvedFiles);
+  return new Set(resolvedFiles.filter((file) => !isExcludedFromSrc(file)));
 }
 
 /**
@@ -302,9 +307,11 @@ const getSrc = (src) => {
 let srcFiles;
 let lastPrepareKey;
 const doPreparation = (src, ignoreExports, context) => {
+  const cwd = getCWD(context) || process.cwd();
   const prepareKey = JSON.stringify({
-    src: (src || []).sort(),
-    ignoreExports: (ignoreExports || []).sort(),
+    cwd,
+    src: (src || []).slice().sort(),
+    ignoreExports: (ignoreExports || []).slice().sort(),
     extensions: Array.from(getFileExtensions(context.settings)).sort(),
   });
   if (prepareKey === lastPrepareKey) {
@@ -315,6 +322,10 @@ const doPreparation = (src, ignoreExports, context) => {
   exportList.clear();
   ignoredFiles.clear();
   filesOutsideSrc.clear();
+  srcExclusions = getSrc(src).filter(isNegatedSrcPattern).map((pattern) => new minimatch.Minimatch(
+    normalizeGlobPath(resolvePath(cwd, pattern.slice(1))),
+    { dot: true, nonegate: true },
+  ));
 
   srcFiles = resolveFiles(getSrc(src), ignoreExports, context);
   prepareImportsAndExports(srcFiles, context);
@@ -390,7 +401,7 @@ module.exports = {
     schema: [{
       properties: {
         src: {
-          description: 'files/paths to be analyzed (only for unused exports)',
+          description: 'files/paths to be analyzed, with ! patterns to exclude files (only for unused exports)',
           type: 'array',
           uniqueItems: true,
           items: {
@@ -625,7 +636,7 @@ module.exports = {
      * update lists of existing imports during runtime
      */
     const updateImportUsage = (node) => {
-      if (!unusedExports) {
+      if (!unusedExports || isExcludedFromSrc(file)) {
         return;
       }
 
