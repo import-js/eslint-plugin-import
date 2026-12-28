@@ -2,6 +2,7 @@ import path from 'path';
 import fs from 'fs';
 import minimatch from 'minimatch';
 import { getPhysicalFilename } from 'eslint-module-utils/contextCompat';
+import ModuleCache from 'eslint-module-utils/ModuleCache';
 import pkgUp from 'eslint-module-utils/pkgUp';
 import resolve from 'eslint-module-utils/resolve';
 import moduleVisitor from 'eslint-module-utils/moduleVisitor';
@@ -10,7 +11,7 @@ import importType from '../core/importType';
 import { getFilePackageName } from '../core/packagePath';
 import docsUrl from '../docsUrl';
 
-const depFieldCache = new Map();
+const depFieldCache = new ModuleCache();
 
 function hasKeys(obj = {}) {
   return Object.keys(obj).length > 0;
@@ -42,19 +43,16 @@ function extractDepFields(pkg) {
   };
 }
 
-function getPackageDepFields(packageJsonPath, throwAtRead) {
-  if (!depFieldCache.has(packageJsonPath)) {
-    const packageJson = readJSON(packageJsonPath, throwAtRead);
-    if (packageJson) {
-      const depFields = extractDepFields(packageJson);
-      depFieldCache.set(packageJsonPath, depFields);
-    }
-  }
+function getPackageDepFields(packageJsonPath, throwAtRead, cacheSettings) {
+  const cached = depFieldCache.get(packageJsonPath, cacheSettings);
+  if (cached !== undefined) { return cached; }
 
-  return depFieldCache.get(packageJsonPath);
+  const packageJson = readJSON(packageJsonPath, throwAtRead);
+  return packageJson ? depFieldCache.set(packageJsonPath, extractDepFields(packageJson)) : undefined;
 }
 
 function getDependencies(context, packageDir) {
+  const cacheSettings = ModuleCache.getSettings(context.settings);
   let paths = [];
   try {
     const packageContent = {
@@ -77,7 +75,7 @@ function getDependencies(context, packageDir) {
       // use rule config to find package.json
       paths.forEach((dir) => {
         const packageJsonPath = path.join(dir, 'package.json');
-        const _packageContent = getPackageDepFields(packageJsonPath, paths.length === 1);
+        const _packageContent = getPackageDepFields(packageJsonPath, paths.length === 1, cacheSettings);
         if (_packageContent) {
           Object.keys(packageContent).forEach((depsKey) => {
             Object.assign(packageContent[depsKey], _packageContent[depsKey]);
@@ -93,7 +91,7 @@ function getDependencies(context, packageDir) {
       // use closest package.json
       Object.assign(
         packageContent,
-        getPackageDepFields(packageJsonPath, false),
+        getPackageDepFields(packageJsonPath, false, cacheSettings),
       );
     }
 
@@ -312,9 +310,5 @@ module.exports = {
     return moduleVisitor((source, node, moduleSystem) => {
       reportIfMissing(context, deps, depsOptions, node, source.value, moduleSystem);
     }, { commonjs: true });
-  },
-
-  'Program:exit'() {
-    depFieldCache.clear();
   },
 };

@@ -1,9 +1,12 @@
 import { getTSParsers, parsers, test, testFilePath } from '../utils';
 import typescriptConfig from '../../../config/typescript';
 import path from 'path';
+import os from 'os';
+import { expect } from 'chai';
+import { Linter, linter as legacyLinter } from 'eslint';
 import fs from 'fs';
 
-import { RuleTester } from '../rule-tester';
+import { RuleTester, usingFlatConfig } from '../rule-tester';
 import flatMap from 'array.prototype.flatmap';
 
 const ruleTester = new RuleTester();
@@ -562,4 +565,35 @@ typescriptRuleTester.run('no-extraneous-dependencies typescript type imports', r
       }],
     }),
   ],
+});
+
+describe('package.json cache', function () {
+  it('reads updated dependencies on the next lint when the cache lifetime is zero', function () {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'import-deps-'));
+    const manifest = path.join(dir, 'package.json');
+    const linter = Linter ? new Linter() : legacyLinter;
+    const ruleName = 'import/no-extraneous-dependencies';
+    const config = {
+      settings: { 'import/cache': { lifetime: 0 } },
+      rules: { [ruleName]: ['error', { packageDir: dir }] },
+    };
+    if (usingFlatConfig) {
+      config.plugins = { import: { rules: { 'no-extraneous-dependencies': rule } } };
+    } else {
+      linter.defineRule(ruleName, rule);
+    }
+    const lint = () => linter.verify('require("lodash.isarray")', config, testFilePath('foo.js'));
+
+    try {
+      fs.writeFileSync(manifest, '{}');
+      expect(lint().map((message) => message.ruleId)).to.deep.equal([ruleName]);
+      fs.writeFileSync(manifest, JSON.stringify({ dependencies: { 'lodash.isarray': '*' } }));
+      expect(lint()).to.deep.equal([]);
+      fs.writeFileSync(manifest, '{}');
+      expect(lint().map((message) => message.ruleId)).to.deep.equal([ruleName]);
+    } finally {
+      fs.unlinkSync(manifest);
+      fs.rmdirSync(dir);
+    }
+  });
 });
