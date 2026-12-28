@@ -6,6 +6,8 @@ Use this rule to prevent importing the submodules of other modules.
 
 ## Rule Details
 
+Patterns starting with `./` or `../` can match imports relative to the importing file. For example, `allow: ['./**']` permits deep imports within that directory. Parent segments are resolved before matching, so a path that leaves the directory does not get this exception.
+
 This rule has two mutally exclusive options that are arrays of [minimatch/glob patterns](https://github.com/isaacs/node-glob#glob-primer) patterns:
 
  - `allow` that include paths and import statements that can be imported with reaching.
