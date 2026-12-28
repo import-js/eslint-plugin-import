@@ -73,7 +73,7 @@ module.exports = {
     // `StronglyConnectedComponentsBuilder.get` returns null when `myPath` does not resolve,
     // e.g. an unsaved buffer (`eslint --stdin --stdin-filename=not-yet-written.js`, `ESLint#lintText`),
     // or a resolver that cannot resolve the linted file's own path (#3221).
-    const fileScc = options.disableScc ? {} : StronglyConnectedComponentsBuilder.get(myPath, context);
+    const fileScc = options.disableScc ? {} : StronglyConnectedComponentsBuilder.get(myPath, context, options.ignoreExternal);
 
     function checkSourceValue(sourceNode, importer, moduleSystem) {
       if (ignoreModule(sourceNode.value, moduleSystem)) {
@@ -118,7 +118,7 @@ module.exports = {
       // since the graph cannot see the linted buffer's own edges.
       // If no graph can be built either (#3221), an empty map traverses everything,
       // exactly as `disableScc` does: every lookup is `undefined`, so every pair compares equal.
-      const importScc = fileScc ? null : StronglyConnectedComponentsBuilder.get(imported.path, context);
+      const importScc = fileScc ? null : StronglyConnectedComponentsBuilder.get(imported.path, context, options.ignoreExternal);
       if (importScc && !(myPath in importScc)) {
         return; // `myPath` is unreachable from this import, so no cycle is possible
       }
@@ -146,9 +146,8 @@ module.exports = {
           if (!options.disableScc && scc[myPath] !== scc[path]) { continue; }
 
           if (traversed.has(path)) { continue; }
-          const toTraverse = [...declarations].filter(({ source, isOnlyImportingTypes }) => !ignoreModule(source.value)
-            // Ignore only type imports
-            && !isOnlyImportingTypes,
+          const toTraverse = [...declarations].filter(({ source, isOnlyImportingTypes }) => !isOnlyImportingTypes
+            && (!options.ignoreExternal || !isExternalModule(source.value, path, context)),
           );
 
           /*
