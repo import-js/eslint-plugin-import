@@ -231,8 +231,8 @@ let srcFiles;
 let lastPrepareKey;
 const doPreparation = (src, ignoreExports, context) => {
   const prepareKey = JSON.stringify({
-    src: (src || []).sort(),
-    ignoreExports: (ignoreExports || []).sort(),
+    src: Array.from(src || []).sort(),
+    ignoreExports: Array.from(ignoreExports || []).sort(),
     extensions: Array.from(getFileExtensions(context.settings)).sort(),
   });
   if (prepareKey === lastPrepareKey) {

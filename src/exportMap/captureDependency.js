@@ -48,6 +48,8 @@ export function captureDependencyWithSpecifiers(
   n.specifiers.forEach((specifier) => {
     if (specifier.type === 'ImportSpecifier') {
       importedSpecifiers.add(specifier.imported.name || specifier.imported.value);
+    } else if (specifier.type === 'ExportNamespaceSpecifier') {
+      importedSpecifiers.add('ImportNamespaceSpecifier');
     } else if (supportedImportTypes.has(specifier.type)) {
       importedSpecifiers.add(specifier.type);
     }

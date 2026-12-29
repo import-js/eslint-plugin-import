@@ -117,6 +117,25 @@ describe('usage through star re-exports', () => {
       }),
     ],
   });
+
+  ruleTester.run('no-unused-modules', rule, {
+    valid: [],
+    invalid: [].concat(testVersion('>=7', () => ({
+      filename: leaf,
+      code: source,
+      parserOptions: { ecmaVersion: 2020 },
+      options: [{
+        unusedExports: true,
+        src: [
+          leaf,
+          nested,
+          testFilePath('./star-reexports/barrel.js'),
+          testFilePath('./star-reexports/namespace/consumer.js'),
+        ],
+      }],
+      errors: [unused('shadowed'), unused('default')],
+    }))),
+  });
 });
 
 // tests for missing exports

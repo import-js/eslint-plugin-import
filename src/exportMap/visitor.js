@@ -81,7 +81,8 @@ export default class ImportExportVisitorBuilder {
         this.exportMap.namespace.set('default', exportMeta);
       },
       ExportAllDeclaration() {
-        const getter = captureDependency(astNode, astNode.exportKind === 'type', this.remotePathResolver, this.exportMap, this.context, this.thunkFor);
+        const importedSpecifiers = astNode.exported ? new Set(['ImportNamespaceSpecifier']) : undefined;
+        const getter = captureDependency(astNode, astNode.exportKind === 'type', this.remotePathResolver, this.exportMap, this.context, this.thunkFor, importedSpecifiers);
         if (astNode.exported) {
           // `export * as ns from './mod'` — named namespace, not a star-export
           processSpecifier(astNode, astNode.exported, this.exportMap, this.namespace);
