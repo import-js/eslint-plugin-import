@@ -14,6 +14,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 - export a top-level `meta` object, matching the declared types, and strengthen the type tests ([#3169], thanks [@ljharb])
 
 ### Fixed
+- [`no-unused-modules`]: report unused names forwarded through star re-exports ([#2688], thanks [@shi1720])
 - [`no-duplicates`]: fix `prefer-inline` autofix producing invalid syntax when an identifier named `from` is imported ([#3236], thanks [@DukeDeSouth] [@Quantaly])
 - [`no-duplicates`]: avoid false positives for TypeScript namespace and default type imports that cannot be merged ([#3195], thanks [@sjh9714] [@robyoder])
 - ExportMap: resolve export * as ns re-exports under modern parsers ([#3250], thanks [@rasmi] [@JounQin] [@butterybread])
@@ -1622,6 +1623,7 @@ for info on changes for earlier releases.
 [ljharb#37]: https://github.com/ljharb/eslint-plugin-import/pull/37
 
 [#2930]: https://github.com/import-js/eslint-plugin-import/issues/2930
+[#2688]: https://github.com/import-js/eslint-plugin-import/issues/2688
 [#2687]: https://github.com/import-js/eslint-plugin-import/issues/2687
 [#2684]: https://github.com/import-js/eslint-plugin-import/issues/2684
 [#2682]: https://github.com/import-js/eslint-plugin-import/issues/2682
@@ -2115,6 +2117,7 @@ for info on changes for earlier releases.
 [@sharmilajesupaul]: https://github.com/sharmilajesupaul
 [@shastaxc]: https://github.com/shastaxc
 [@sheepsteak]: https://github.com/sheepsteak
+[@shi1720]: https://github.com/shi1720
 [@silverwind]: https://github.com/silverwind
 [@silviogutierrez]: https://github.com/silviogutierrez
 [@SimenB]: https://github.com/SimenB
