@@ -27,6 +27,8 @@ ruleTester.run('no-deprecated', rule, {
       settings: { 'import/docstyle': ['tomdoc'] },
     }),
 
+    test({ code: "import { current } from './deprecated-named-local'" }),
+
     // naked namespace is fine
     test({ code: "import * as depd from './deprecated'" }),
     test({ code: "import * as depd from './deprecated'; console.log(depd.fine())" }),
@@ -53,6 +55,14 @@ ruleTester.run('no-deprecated', rule, {
     test({
       code: "import TerribleClass from './deprecated'",
       errors: ['Deprecated: this is awful, use NotAsBadClass.'],
+    }),
+
+    test({
+      code: "import { legacy, oldValue } from './deprecated-named-local'",
+      errors: [
+        { type: 'ImportSpecifier', message: 'Deprecated: Use current instead.' },
+        { type: 'ImportSpecifier', message: 'Deprecated: Use the new value.' },
+      ],
     }),
 
     // default export via identifier reference to a locally-deprecated binding
