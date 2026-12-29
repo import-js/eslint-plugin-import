@@ -456,7 +456,7 @@ module.exports = {
     const file = getPhysicalFilename(context);
 
     const checkExportPresence = (node) => {
-      if (!missingExports) {
+      if (!missingExports || (/\.d\.[cm]?ts$/).test(file)) {
         return;
       }
 
