@@ -27,7 +27,7 @@ Example:
 
 This rule takes the following option:
 
- - **`missingExports`**: if `true`, files without any exports are reported (defaults to `false`)
+ - **`missingExports`**: if `true`, files without any exports are reported (defaults to `false`). TypeScript declaration files (`.d.ts`, `.d.cts`, and `.d.mts`) may declare globals and do not require an export
  - **`unusedExports`**: if `true`, exports without any static usage within other modules are reported (defaults to `false`)
  - **`ignoreUnusedTypeExports`**: if `true`, TypeScript type exports without any static usage within other modules are ignored (defaults to `false` and has no effect unless `unusedExports` is `true`)
  - **`src`**: an array with files/paths to be analyzed. It only applies to unused exports. Defaults to `process.cwd()`, if not provided

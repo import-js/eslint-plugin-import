@@ -1072,6 +1072,31 @@ describe('Avoid errors if re-export all from umd compiled library', () => {
 
 context('TypeScript', function () {
   getTSParsers().forEach((parser) => {
+    typescriptRuleTester.run('no-unused-modules: declaration files', rule, {
+      valid: ['globals.d.ts', 'globals.d.mts', 'globals.d.cts'].map((name) => test({
+        code: 'declare const foo: number;',
+        filename: testFilePath(name),
+        parser,
+        options: missingExportsOptions,
+      })),
+      invalid: [
+        test({
+          code: 'declare const foo: number;',
+          filename: testFilePath('globals.ts'),
+          parser,
+          options: missingExportsOptions,
+          errors: [error('No exports found')],
+        }),
+        test({
+          code: 'export declare const foo: number;',
+          filename: testFilePath('./no-unused-modules/typescript/unused.d.ts'),
+          parser,
+          options: [{ ...unusedExportsTypescriptOptions[0], missingExports: true }],
+          errors: [error("exported declaration 'foo' not used within other modules")],
+        }),
+      ],
+    });
+
     typescriptRuleTester.run('no-unused-modules', rule, {
       valid: [].concat(
         test({
