@@ -46,6 +46,28 @@ export default class ImportExportVisitorBuilder {
     });
   }
 
+  getLocalMetadata(name) {
+    // Export lists can precede their declarations and contain many specifiers.
+    // Index the declarations once, then read docs only for the requested binding.
+    if (!this.localDeclarations) {
+      this.localDeclarations = new Map();
+      this.ast.body.forEach((statement) => {
+        const declaration = statement.declaration || statement;
+        if (declaration.type === 'VariableDeclaration') {
+          declaration.declarations.forEach((declarator) => {
+            if (declarator.id.type === 'Identifier' && !this.localDeclarations.has(declarator.id.name)) {
+              this.localDeclarations.set(declarator.id.name, [declarator, statement]);
+            }
+          });
+        } else if ((declaration.type === 'FunctionDeclaration' || declaration.type === 'ClassDeclaration') && declaration.id) {
+          this.localDeclarations.set(declaration.id.name, [statement]);
+        }
+      });
+    }
+    const nodes = this.localDeclarations.get(name);
+    return nodes ? captureDoc(this.source, this.docStyleParsers, ...nodes) : {};
+  }
+
   build(astNode) {
     return {
       ExportDefaultDeclaration() {
@@ -58,24 +80,8 @@ export default class ImportExportVisitorBuilder {
           this.namespace.add(exportMeta, astNode.declaration);
           // If the export has no JSDoc, look for it on the referenced declaration
           if (!exportMeta.doc) {
-            const exportName = astNode.declaration.name;
-            const decl = this.ast.body.find((node) => {
-              if (node.type === 'VariableDeclaration') {
-                return node.declarations.some((d) => d.id.name === exportName);
-              }
-              return (node.type === 'FunctionDeclaration' || node.type === 'ClassDeclaration')
-                && node.id && node.id.name === exportName;
-            });
-            if (decl) {
-              if (decl.type === 'VariableDeclaration') {
-                const varDecl = decl.declarations.find((d) => d.id.name === exportName);
-                const varMeta = captureDoc(this.source, this.docStyleParsers, varDecl, decl);
-                if (varMeta.doc) { exportMeta.doc = varMeta.doc; }
-              } else {
-                const fnMeta = captureDoc(this.source, this.docStyleParsers, decl);
-                if (fnMeta.doc) { exportMeta.doc = fnMeta.doc; }
-              }
-            }
+            const local = this.getLocalMetadata(astNode.declaration.name);
+            if (local.doc) { exportMeta.doc = local.doc; }
           }
         }
         this.exportMap.namespace.set('default', exportMeta);
@@ -134,7 +140,12 @@ export default class ImportExportVisitorBuilder {
             default:
           }
         }
-        astNode.specifiers.forEach((s) => processSpecifier(s, astNode, this.exportMap, this.namespace));
+        astNode.specifiers.forEach((s) => {
+          const localMeta = !astNode.source && s.type === 'ExportSpecifier'
+            ? this.getLocalMetadata(s.local.name)
+            : {};
+          processSpecifier(s, astNode, this.exportMap, this.namespace, localMeta);
+        });
       },
       TSExportAssignment: () => this.typeScriptExport(astNode),
       ...this.isEsModuleInteropTrue && { TSNamespaceExportDeclaration: () => this.typeScriptExport(astNode) },

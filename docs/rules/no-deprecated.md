@@ -42,6 +42,8 @@ export function multiply(six, nine) {
 }
 ```
 
+The rule also reads the declaration comment when a local function, class, or named variable is exported later with `export { name }` or `export { name as alias }`.
+
 Only JSDoc is enabled by default. Other documentation styles can be enabled with
 the `import/docstyle` setting.
 

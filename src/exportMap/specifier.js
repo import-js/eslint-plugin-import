@@ -1,6 +1,5 @@
-export default function processSpecifier(specifier, astNode, exportMap, namespace) {
+export default function processSpecifier(specifier, astNode, exportMap, namespace, exportMeta = {}) {
   const nsource = astNode.source && astNode.source.value;
-  const exportMeta = {};
   let local;
 
   switch (specifier.type) {
