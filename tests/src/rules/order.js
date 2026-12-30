@@ -625,6 +625,23 @@ ruleTester.run('order', rule, {
       `,
       options: [{ 'newlines-between': 'never' }],
     }),
+    test({
+      code: `
+        const fs = require('fs');
+        const {
+          readFile,
+
+          writeFile,
+        } = require('./files');
+      `,
+      options: [{ 'newlines-between': 'never' }],
+    }),
+    test({
+      code: `
+        const fs = require('fs'), files = require('./files');
+      `,
+      options: [{ 'newlines-between': 'always' }],
+    }),
     // Option newlines-between: 'never' should ignore nested require statement's #1
     test({
       code: `
@@ -1834,6 +1851,30 @@ ruleTester.run('order', rule, {
           message: 'There should be at least one empty line between import groups',
         },
       ],
+    }),
+    test({
+      code: `
+        const fs = require('fs');
+        const {
+          readFile,
+
+          writeFile,
+        } = require('./files');
+      `,
+      output: `
+        const fs = require('fs');
+
+        const {
+          readFile,
+
+          writeFile,
+        } = require('./files');
+      `,
+      options: [{ 'newlines-between': 'always' }],
+      errors: [{
+        line: 2,
+        message: 'There should be at least one empty line between import groups',
+      }],
     }),
     // Option newlines-between: 'never' - should report unnecessary line between groups
     test({
