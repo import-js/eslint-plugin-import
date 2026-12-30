@@ -690,22 +690,19 @@ function removeNewLineAfterImport(context, currentImport, previousImport) {
 }
 
 function makeNewlinesBetweenReport(context, imported, newlinesBetweenImports_, newlinesBetweenTypeOnlyImports_, distinctGroup, isSortingTypesGroup, isConsolidatingSpaceBetweenImports) {
-  const getNumberOfEmptyLinesBetween = (currentImport, previousImport) => {
-    const linesBetweenImports = getSourceCode(context).lines.slice(
-      previousImport.node.loc.end.line,
-      currentImport.node.loc.start.line - 1,
-    );
-
-    return linesBetweenImports.filter((line) => !line.trim().length).length;
-  };
+  const { lines } = getSourceCode(context);
   const getIsStartOfDistinctGroup = (currentImport, previousImport) => currentImport.rank - 1 >= previousImport.rank;
-  let previousImport = imported[0];
 
-  imported.slice(1).forEach(function (currentImport) {
-    const emptyLinesBetween = getNumberOfEmptyLinesBetween(
-      currentImport,
-      previousImport,
-    );
+  imported.slice(1).forEach(function (currentImport, index) {
+    const previousImport = imported[index];
+    const prevRoot = findRootNode(previousImport.node);
+    const currRoot = findRootNode(currentImport.node);
+    if (prevRoot === currRoot) {
+      return;
+    }
+
+    const linesBetweenImports = lines.slice(prevRoot.loc.end.line, currRoot.loc.start.line - 1);
+    const emptyLinesBetween = linesBetweenImports.filter((line) => !line.trim().length).length;
 
     const isStartOfDistinctGroup = getIsStartOfDistinctGroup(
       currentImport,
@@ -823,8 +820,6 @@ function makeNewlinesBetweenReport(context, imported, newlinesBetweenImports_, n
         }
       }
     }
-
-    previousImport = currentImport;
   });
 }
 
