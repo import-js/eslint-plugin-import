@@ -118,6 +118,11 @@ module.exports = {
         }
 
       },
+      TSExternalModuleReference(node) {
+        if (node.parent.importKind === 'type' || allowRequire(node, options)) { return; }
+        if (!validateScope(getScope(context, node))) { return; }
+        context.report({ node, message: IMPORT_MESSAGE });
+      },
       CallExpression(call) {
         if (!validateScope(getScope(context, call))) { return; }
 

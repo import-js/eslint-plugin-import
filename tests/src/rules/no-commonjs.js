@@ -1,4 +1,5 @@
 import { RuleTester, withoutAutofixOutput } from '../rule-tester';
+import { getTSParsers, tsVersionSatisfies, typescriptEslintParserSatisfies } from '../utils';
 import eslintPkg from 'eslint/package.json';
 import semver from 'semver';
 
@@ -106,4 +107,25 @@ ruleTester.run('no-commonjs', require('rules/no-commonjs'), {
       errors: [{ message: EXPORT_MESSAGE }],
     }),
   ],
+});
+
+const supportsTypeOnlyAliases = tsVersionSatisfies('>= 4.5') && typescriptEslintParserSatisfies('>= 5.7.0');
+
+getTSParsers().forEach((parser) => {
+  ruleTester.run('no-commonjs: TypeScript import aliases', require('rules/no-commonjs'), {
+    valid: [
+      { code: 'import Boom = require("boom")', parser, options: [{ allowRequire: true }] },
+      { code: 'import Boom = Local.Boom', parser },
+      ...supportsTypeOnlyAliases ? [
+        { code: 'import type Boom = require("boom")', parser },
+      ] : [],
+    ],
+    invalid: [
+      withoutAutofixOutput({
+        code: 'import Boom = require("boom")',
+        parser,
+        errors: [{ message: IMPORT_MESSAGE, type: 'TSExternalModuleReference' }],
+      }),
+    ],
+  });
 });

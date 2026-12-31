@@ -5,6 +5,8 @@
 Reports `require([string])` function calls. Will not report if >1 argument,
 or single argument is not a literal string.
 
+This also covers TypeScript value imports such as `import foo = require("foo")`. Type-only imports and local namespace aliases are allowed.
+
 Reports `module.exports` or `exports.*`, also.
 
 Intended for temporary use when migrating to pure ES6 modules.
