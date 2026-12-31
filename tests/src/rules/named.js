@@ -516,3 +516,25 @@ context('TypeScript', function () {
     });
   });
 });
+
+if (parsers.BABEL_NEW) {
+  const flowTester = new RuleTester({
+    parser: parsers.BABEL_NEW,
+    parserOptions: {
+      sourceType: 'module',
+      requireConfigFile: false,
+      babelOptions: { babelrc: false, configFile: false, parserOpts: { plugins: ['flow'] } },
+    },
+  });
+  flowTester.run('named: Flow enums', rule, {
+    valid: [test({ code: 'import { Status } from "./flow-enum"' })],
+    invalid: [test({
+      code: 'import { Ready } from "./flow-enum"',
+      errors: [error('Ready', './flow-enum')],
+    })],
+  });
+  flowTester.run('export: Flow enums', require('rules/export'), {
+    valid: [test({ code: 'export * from "./flow-enum"' })],
+    invalid: [],
+  });
+}
