@@ -4,7 +4,7 @@
 
 <!-- end auto-generated rule header -->
 
-Enforces having one or more empty lines after the last top-level import statement or require call.
+Enforces having one or more empty lines after the last import statement, or top-level require call.
 
 ## Rule Details
 
@@ -15,6 +15,20 @@ This rule supports the following options:
  - `exactCount` which enforce the exact numbers of newlines that is mentioned in `count`. This option defaults to `false`.
 
  - `considerComments` which enforces the rule on comments after the last import-statement as well when set to true. This option defaults to `false`.
+
+ - `topLevelOnly` which, when set to `true`, checks import statements only at file scope, not inside TypeScript module or namespace declarations. This option defaults to `false`. Require calls are already checked only at file scope.
+
+With `topLevelOnly` set to `true`, the following TypeScript code is valid even though the import inside the declaration is not followed by a blank line:
+
+```ts
+import { Something } from 'example';
+
+declare module '*.foo' {
+  import { Foo } from 'bar';
+  const content: Foo;
+  export default content;
+}
+```
 
 Valid:
 
