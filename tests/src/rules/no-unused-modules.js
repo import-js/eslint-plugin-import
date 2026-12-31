@@ -1305,17 +1305,13 @@ describe('correctly work with JSX only files', () => {
   });
 });
 
-describe('ignore flow types', () => {
+describe('Flow type exports', () => {
+  const flowOptions = { unusedExports: true, src: [testFilePath('./no-unused-modules/flow')] };
   ruleTester.run('no-unused-modules', rule, {
     valid: [
+      // Lint the exporters before their consumers: type imports must already count during the initial scan.
       test({
-        options: unusedExportsOptions,
-        code: 'import { type FooType, type FooInterface } from "./flow-2";',
-        parser: parsers.BABEL_OLD,
-        filename: testFilePath('./no-unused-modules/flow/flow-0.js'),
-      }),
-      test({
-        options: unusedExportsOptions,
+        options: [flowOptions],
         code: `// @flow strict
                export type FooType = string;
                export interface FooInterface {};
@@ -1324,13 +1320,7 @@ describe('ignore flow types', () => {
         filename: testFilePath('./no-unused-modules/flow/flow-2.js'),
       }),
       test({
-        options: unusedExportsOptions,
-        code: 'import type { FooType, FooInterface } from "./flow-4";',
-        parser: parsers.BABEL_OLD,
-        filename: testFilePath('./no-unused-modules/flow/flow-3.js'),
-      }),
-      test({
-        options: unusedExportsOptions,
+        options: [flowOptions],
         code: `// @flow strict
                export type FooType = string;
                export interface FooInterface {};
@@ -1339,7 +1329,19 @@ describe('ignore flow types', () => {
         filename: testFilePath('./no-unused-modules/flow/flow-4.js'),
       }),
       test({
-        options: unusedExportsOptions,
+        options: [flowOptions],
+        code: 'import { type FooType, type FooInterface } from "./flow-2";',
+        parser: parsers.BABEL_OLD,
+        filename: testFilePath('./no-unused-modules/flow/flow-0.js'),
+      }),
+      test({
+        options: [flowOptions],
+        code: 'import type { FooType, FooInterface } from "./flow-4";',
+        parser: parsers.BABEL_OLD,
+        filename: testFilePath('./no-unused-modules/flow/flow-3.js'),
+      }),
+      test({
+        options: [{ ...flowOptions, ignoreUnusedTypeExports: true }],
         code: `// @flow strict
                export type Bar = number;
                export interface BarInterface {};
@@ -1348,7 +1350,21 @@ describe('ignore flow types', () => {
         filename: testFilePath('./no-unused-modules/flow/flow-1.js'),
       }),
     ],
-    invalid: [],
+    invalid: [
+      test({
+        options: [flowOptions],
+        code: `// @flow strict
+               export type Bar = number;
+               export interface BarInterface {};
+               `,
+        parser: parsers.BABEL_OLD,
+        filename: testFilePath('./no-unused-modules/flow/flow-1.js'),
+        errors: [
+          error(`exported declaration 'Bar' not used within other modules`),
+          error(`exported declaration 'BarInterface' not used within other modules`),
+        ],
+      }),
+    ],
   });
 });
 

@@ -34,6 +34,8 @@ const CLASS_DECLARATION = 'ClassDeclaration';
 const IDENTIFIER = 'Identifier';
 const OBJECT_PATTERN = 'ObjectPattern';
 const ARRAY_PATTERN = 'ArrayPattern';
+const FLOW_INTERFACE_DECLARATION = 'InterfaceDeclaration';
+const FLOW_TYPE_ALIAS = 'TypeAlias';
 const TS_INTERFACE_DECLARATION = 'TSInterfaceDeclaration';
 const TS_TYPE_ALIAS_DECLARATION = 'TSTypeAliasDeclaration';
 const TS_ENUM_DECLARATION = 'TSEnumDeclaration';
@@ -41,7 +43,9 @@ const DEFAULT = 'default';
 
 function forEachDeclarationIdentifier(declaration, cb) {
   if (declaration) {
-    const isTypeDeclaration = declaration.type === TS_INTERFACE_DECLARATION
+    const isTypeDeclaration = declaration.type === FLOW_INTERFACE_DECLARATION
+      || declaration.type === FLOW_TYPE_ALIAS
+      || declaration.type === TS_INTERFACE_DECLARATION
       || declaration.type === TS_TYPE_ALIAS_DECLARATION
       || declaration.type === TS_ENUM_DECLARATION;
 
