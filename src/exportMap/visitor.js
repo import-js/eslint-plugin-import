@@ -113,6 +113,7 @@ export default class ImportExportVisitorBuilder {
             case 'InterfaceDeclaration':
             case 'DeclareFunction':
             case 'TSDeclareFunction':
+            case 'EnumDeclaration': // Flow enum
             case 'TSEnumDeclaration':
             case 'TSTypeAliasDeclaration':
             case 'TSInterfaceDeclaration':
