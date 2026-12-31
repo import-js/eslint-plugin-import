@@ -14,6 +14,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 - export a top-level `meta` object, matching the declared types, and strengthen the type tests ([#3169], thanks [@ljharb])
 
 ### Fixed
+- [`no-unused-modules`]: report unused Flow type aliases and interfaces ([#1540])
 - [`no-duplicates`]: fix `prefer-inline` autofix producing invalid syntax when an identifier named `from` is imported ([#3236], thanks [@DukeDeSouth] [@Quantaly])
 - [`no-duplicates`]: avoid false positives for TypeScript namespace and default type imports that cannot be merged ([#3195], thanks [@sjh9714] [@robyoder])
 - ExportMap: resolve export * as ns re-exports under modern parsers ([#3250], thanks [@rasmi] [@JounQin] [@butterybread])
@@ -1665,6 +1666,7 @@ for info on changes for earlier releases.
 [#1590]: https://github.com/import-js/eslint-plugin-import/issues/1590
 [#1589]: https://github.com/import-js/eslint-plugin-import/issues/1589
 [#1565]: https://github.com/import-js/eslint-plugin-import/issues/1565
+[#1540]: https://github.com/import-js/eslint-plugin-import/issues/1540
 [#1366]: https://github.com/import-js/eslint-plugin-import/issues/1366
 [#1334]: https://github.com/import-js/eslint-plugin-import/issues/1334
 [#1323]: https://github.com/import-js/eslint-plugin-import/issues/1323
