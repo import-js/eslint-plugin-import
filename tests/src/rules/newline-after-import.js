@@ -899,3 +899,89 @@ ruleTester.run('newline-after-import', require('rules/newline-after-import'), {
     },
   ),
 });
+
+// #2458: optionally limit import spacing to file scope.
+if (parsers.TS_NEW) {
+  const moduleCode = `declare module '*.foo' {\n  import { Foo } from 'bar';\n  const content: Foo;\n  export default content;\n}`;
+  const mixedCode = `import { foo } from 'bar';\n${moduleCode}`;
+  const moduleFixed = moduleCode.replace("from 'bar';\n", "from 'bar';\n\n");
+  const mixedFixed = `import { foo } from 'bar';\n\n${moduleFixed}`;
+  const mixedTopLevelFixed = `import { foo } from 'bar';\n\n${moduleCode}`;
+  const parser = parsers.TS_NEW;
+  const parserOptions = { ecmaVersion: 2015, sourceType: 'module' };
+  ruleTester.run('newline-after-import (topLevelOnly)', require('rules/newline-after-import'), {
+    valid: [
+      {
+        code: moduleCode,
+        parser,
+        parserOptions,
+        options: [{ topLevelOnly: true }],
+      },
+      {
+        code: mixedTopLevelFixed,
+        parser,
+        parserOptions,
+        options: [{ topLevelOnly: true }],
+      },
+      {
+        code: `declare module 'foo' {\n  import x = require('x');\n  export const y: x.Y;\n}`,
+        parser,
+        parserOptions,
+        options: [{ topLevelOnly: true }],
+      },
+      {
+        code: `function fn() {\n  var x = require('x');\n  x();\n}`,
+        parserOptions,
+        options: [{ topLevelOnly: true }],
+      },
+    ],
+    invalid: [
+      {
+        code: mixedCode,
+        output: mixedFixed,
+        parser,
+        parserOptions,
+        errors: [{ line: 1, message: IMPORT_ERROR_MESSAGE }, { line: 3, message: IMPORT_ERROR_MESSAGE }],
+      },
+      {
+        code: mixedCode,
+        output: mixedFixed,
+        parser,
+        parserOptions,
+        options: [{ topLevelOnly: false }],
+        errors: [{ line: 1, message: IMPORT_ERROR_MESSAGE }, { line: 3, message: IMPORT_ERROR_MESSAGE }],
+      },
+      {
+        code: mixedCode,
+        output: mixedTopLevelFixed,
+        parser,
+        parserOptions,
+        options: [{ topLevelOnly: true }],
+        errors: [{ line: 1, message: IMPORT_ERROR_MESSAGE }],
+      },
+      {
+        code: `import x = require('x');\nconst y = x.Y;`,
+        output: `import x = require('x');\n\nconst y = x.Y;`,
+        parser,
+        parserOptions,
+        options: [{ topLevelOnly: true }],
+        errors: [{ line: 1, message: IMPORT_ERROR_MESSAGE }],
+      },
+      {
+        code: `const x = require('x');\nx();`,
+        output: `const x = require('x');\n\nx();`,
+        parserOptions,
+        options: [{ topLevelOnly: true }],
+        errors: [{ line: 1, message: REQUIRE_ERROR_MESSAGE }],
+      },
+      {
+        code: mixedCode,
+        output: `import { foo } from 'bar';\n\n\n${moduleCode}`,
+        parser,
+        parserOptions,
+        options: [{ topLevelOnly: true, count: 2, exactCount: true }],
+        errors: [{ line: 1, message: IMPORT_ERROR_MESSAGE_MULTIPLE(2) }],
+      },
+    ],
+  });
+}

@@ -73,6 +73,7 @@ module.exports = {
           },
           exactCount: { type: 'boolean' },
           considerComments: { type: 'boolean' },
+          topLevelOnly: { type: 'boolean' },
         },
         additionalProperties: false,
       },
@@ -85,6 +86,7 @@ module.exports = {
       count: 1,
       exactCount: false,
       considerComments: false,
+      topLevelOnly: false,
       ...context.options[0],
     };
 
@@ -162,6 +164,10 @@ module.exports = {
       const { parent } = node;
 
       if (!parent || !parent.body) {
+        return;
+      }
+
+      if (options.topLevelOnly && parent.type !== 'Program') {
         return;
       }
 
