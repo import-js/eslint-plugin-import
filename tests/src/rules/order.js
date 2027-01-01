@@ -893,6 +893,58 @@ ruleTester.run('order', rule, {
         pathGroupsExcludedImportTypes: [],
       }],
     }),
+    // Repeated imports of the same module must not change the alphabetical
+    // order enforced by `alphabetize` (see issue #2766)
+    test({
+      code: `
+        import { a } from '~/Models.js';
+
+        import { b } from '~/models.js';
+
+        import { c } from '~/util.js';
+      `,
+      options: [{
+        alphabetize: {
+          caseInsensitive: true,
+          order: 'asc',
+        },
+        pathGroups: [
+          { pattern: '~/*', group: 'internal' },
+        ],
+        groups: [
+          'builtin',
+          'external',
+          'internal',
+          'parent',
+          'sibling',
+          'index',
+        ],
+      }],
+    }),
+    test({
+      code: `
+        import { a } from '~/models.js';
+
+        import { b } from '~/Models.js';
+      `,
+      options: [{
+        alphabetize: {
+          caseInsensitive: true,
+          order: 'asc',
+        },
+        pathGroups: [
+          { pattern: '~/*', group: 'internal' },
+        ],
+        groups: [
+          'builtin',
+          'external',
+          'internal',
+          'parent',
+          'sibling',
+          'index',
+        ],
+      }],
+    }),
     ...flatMap(getTSParsers, (parser) => [
       // Order of the `import ... = require(...)` syntax
       test({
@@ -1335,6 +1387,80 @@ ruleTester.run('order', rule, {
       }],
       errors: [{
         message: '`../bar` import should occur before import of `./foo`',
+      }],
+    }),
+    // repeated imports of the same module must not flip the enforced
+    // alphabetical order (see issue #2766)
+    test({
+      code: `
+        import { a } from '~/models.js';
+
+        import { b } from '~/util.js';
+
+        import { c } from '~/models.js';
+      `,
+      output: `
+        import { a } from '~/models.js';
+
+        import { c } from '~/models.js';
+        import { b } from '~/util.js';
+
+      `,
+      options: [{
+        alphabetize: {
+          caseInsensitive: true,
+          order: 'asc',
+        },
+        pathGroups: [
+          { pattern: '~/*', group: 'internal' },
+        ],
+        groups: [
+          'builtin',
+          'external',
+          'internal',
+          'parent',
+          'sibling',
+          'index',
+        ],
+      }],
+      errors: [{
+        message: '`~/models.js` import should occur before import of `~/util.js`',
+      }],
+    }),
+    test({
+      code: `
+        import { a } from '~/models.js';
+
+        import { b } from '~/Models.js';
+
+        import { c } from '~/models.js';
+      `,
+      output: `
+        import { a } from '~/models.js';
+
+        import { c } from '~/models.js';
+        import { b } from '~/Models.js';
+
+      `,
+      options: [{
+        alphabetize: {
+          caseInsensitive: true,
+          order: 'asc',
+        },
+        pathGroups: [
+          { pattern: '~/*', group: 'internal' },
+        ],
+        groups: [
+          'builtin',
+          'external',
+          'internal',
+          'parent',
+          'sibling',
+          'index',
+        ],
+      }],
+      errors: [{
+        message: '`~/models.js` import should occur before import of `~/Models.js`',
       }],
     }),
     // fix order with spaces on the end of line
