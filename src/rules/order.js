@@ -488,15 +488,23 @@ function mutateRanksToAlphabetize(imported, alphabetizeOptions) {
     groupedByRanks[groupRank].sort(sorterFn);
   });
 
-  // assign globally unique rank to each import
+  // assign globally unique rank to each import; when the same module is
+  // imported more than once within the same rank group, use the rank of its
+  // first occurrence in alphabetical order, so that repeated imports of the
+  // same module cannot make the final ordering depend on their source order
+  const alphabetizedRanks = {};
   let newRank = 0;
-  const alphabetizedRanks = groupRanks.reduce(function (acc, groupRank) {
+  groupRanks.forEach(function (groupRank) {
+    const ranksInGroup = new Map();
     groupedByRanks[groupRank].forEach(function (importedItem) {
-      acc[`${importedItem.value}|${importedItem.node.importKind}`] = parseInt(groupRank, 10) + newRank;
+      const key = `${importedItem.value}|${importedItem.node.importKind}`;
+      if (!ranksInGroup.has(key)) {
+        ranksInGroup.set(key, parseInt(groupRank, 10) + newRank);
+      }
+      alphabetizedRanks[key] = ranksInGroup.get(key);
       newRank += 1;
     });
-    return acc;
-  }, {});
+  });
 
   // mutate the original group-rank with alphabetized-rank
   imported.forEach(function (importedItem) {
