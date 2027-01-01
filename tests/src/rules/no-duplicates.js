@@ -794,6 +794,61 @@ context('TypeScript', function () {
             },
           ],
         }),
+        // #3035: a declaration mixing inline `type` specifiers with value
+        // specifiers duplicates value imports of the same module
+        test({
+          code: "import { type ComponentProps, useEffect } from './foo'; import { useState } from './foo'",
+          ...parserConfig,
+          output: "import { type ComponentProps, useEffect,useState } from './foo'; ",
+          errors: [
+            {
+              line: 1,
+              column: 48,
+              message: "'./foo' imported multiple times.",
+            },
+            {
+              line: 1,
+              column: 82,
+              message: "'./foo' imported multiple times.",
+            },
+          ],
+        }),
+        test({
+          code: "import { useState } from './foo'; import { type ComponentProps, useEffect } from './foo'",
+          ...parserConfig,
+          output: "import { useState,type ComponentProps,useEffect } from './foo'; ",
+          errors: [
+            {
+              line: 1,
+              column: 26,
+              message: "'./foo' imported multiple times.",
+            },
+            {
+              line: 1,
+              column: 82,
+              message: "'./foo' imported multiple times.",
+            },
+          ],
+        }),
+        // #3035: same, with prefer-inline
+        test({
+          code: "import { type ComponentProps, useEffect } from './foo'; import { useState } from './foo'",
+          ...parserConfig,
+          options: [{ 'prefer-inline': true }],
+          output: "import { type ComponentProps, useEffect,useState } from './foo'; ",
+          errors: [
+            {
+              line: 1,
+              column: 48,
+              message: "'./foo' imported multiple times.",
+            },
+            {
+              line: 1,
+              column: 82,
+              message: "'./foo' imported multiple times.",
+            },
+          ],
+        }),
         // #2834 Detect duplicates across type and regular imports
         test({
           code: "import {AValue} from './foo'; import type {AType} from './foo'",
