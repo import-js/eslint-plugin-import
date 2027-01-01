@@ -406,7 +406,13 @@ module.exports = {
         return preferInline ? map.imported : map.namedTypesImported;
       }
       if (!preferInline && n.specifiers.some((spec) => spec.importKind === 'type')) {
-        return map.namedTypesImported;
+        // A declaration mixing inline `type` specifiers with value specifiers
+        // is still a value import (#3035), so it goes to the value bucket;
+        // only pure inline-type-only declarations get their own bucket (#2470).
+        if (n.specifiers.every((spec) => spec.importKind === 'type')) {
+          return map.namedTypesImported;
+        }
+        return map.imported;
       }
 
       return hasNamespace(n) ? map.nsImported : map.imported;
@@ -424,6 +430,24 @@ module.exports = {
           importMap.get(resolvedPath).push(n);
         } else {
           importMap.set(resolvedPath, [n]);
+        }
+
+        // A declaration that mixes inline `type` specifiers with value
+        // specifiers (e.g. `import { type X, y } from './foo'`) is still a
+        // value import, so it must also be checked for duplicates against
+        // other value imports (#3035). Pure inline-type-only declarations
+        // stay in their own bucket so they remain separate from value
+        // imports (#2470).
+        if (!preferInline && n.importKind !== 'type'
+          && n.specifiers.some((spec) => spec.importKind === 'type')
+          && n.specifiers.some((spec) => spec.importKind !== 'type')
+        ) {
+          const inlineTypeMap = moduleMaps.get(n.parent).namedTypesImported;
+          if (inlineTypeMap.has(resolvedPath)) {
+            inlineTypeMap.get(resolvedPath).push(n);
+          } else {
+            inlineTypeMap.set(resolvedPath, [n]);
+          }
         }
       },
 
