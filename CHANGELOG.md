@@ -28,6 +28,7 @@ This change log adheres to standards from [Keep a CHANGELOG](https://keepachange
 - [`no-unresolved`], [`no-useless-path-segments`]: handle template literal requires ([#3276], thanks [@pratyushsinghal7])
 - [types] remove `stage-0` from the `flatConfigs` types, since it does not exist at runtime, and add type tests for the plugin's exports ([#3169], thanks [@KAMRONBEK])
 - [`newline-after-import`]: skip comment checks between imports ([#3282], thanks [@raisulchowdhury])
+- [`prefer-default-export`]: handle type-only export specifiers consistently with inline type declarations ([#1164], thanks [@zkldwxz])
 
 ### Changed
 - [Refactor] [`order`]: extract the ESLint 10 token/comment compatibility shims into a reusable `getTokenOrComment` util ([#3230], thanks [@captaindonald])
@@ -1676,6 +1677,7 @@ for info on changes for earlier releases.
 [#1233]: https://github.com/import-js/eslint-plugin-import/issues/1233
 [#1175]: https://github.com/import-js/eslint-plugin-import/issues/1175
 [#1166]: https://github.com/import-js/eslint-plugin-import/issues/1166
+[#1164]: https://github.com/import-js/eslint-plugin-import/issues/1164
 [#1144]: https://github.com/import-js/eslint-plugin-import/issues/1144
 [#1058]: https://github.com/import-js/eslint-plugin-import/issues/1058
 [#1035]: https://github.com/import-js/eslint-plugin-import/issues/1035
@@ -2167,4 +2169,5 @@ for info on changes for earlier releases.
 [@yordis]: https://github.com/yordis
 [@yp]: https://github.com/yp
 [@Zamiell]: https://github.com/Zamiell
+[@zkldwxz]: https://github.com/zkldwxz
 [@zloirock]: https://github.com/zloirock
