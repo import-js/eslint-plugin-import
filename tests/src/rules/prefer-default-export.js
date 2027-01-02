@@ -1,4 +1,11 @@
-import { test, testVersion, getNonDefaultParsers, parsers } from '../utils';
+import {
+  test,
+  testVersion,
+  getNonDefaultParsers,
+  parsers,
+  tsVersionSatisfies,
+  typescriptEslintParserSatisfies,
+} from '../utils';
 
 import { RuleTester } from '../rule-tester';
 import semver from 'semver';
@@ -332,6 +339,127 @@ ruleTester.run('prefer-default-export', rule, {
   ),
 });
 
+context('Flow', function () {
+  ruleTester.run('prefer-default-export', rule, {
+    valid: [
+      test({
+        code: `
+          /* @flow */
+          export type AnswerState = {
+            foo: string
+          };
+          export const answer: AnswerState = {
+            foo: ''
+          };
+        `,
+        parser: parsers.BABEL_OLD,
+      }),
+      // issue #1164: equivalent module exports via separate `export type { ... }` must behave identically
+      test({
+        code: `
+          /* @flow */
+          type AnswerState = {
+            foo: string
+          };
+          export const answer: AnswerState = {
+            foo: ''
+          };
+          export type { AnswerState };
+        `,
+        parser: parsers.BABEL_OLD,
+      }),
+      test({
+        code: `
+          /* @flow */
+          export type AnswerState = {
+            foo: string
+          };
+          export const answer: AnswerState = {
+            foo: ''
+          };
+        `,
+        parser: parsers.BABEL_OLD,
+        options: [{ target: 'any' }],
+      }),
+      test({
+        code: `
+          /* @flow */
+          type AnswerState = {
+            foo: string
+          };
+          export const answer: AnswerState = {
+            foo: ''
+          };
+          export type { AnswerState };
+        `,
+        parser: parsers.BABEL_OLD,
+        options: [{ target: 'any' }],
+      }),
+      test({
+        code: `
+          /* @flow */
+          type AnswerState = {
+            foo: string
+          };
+          export type { AnswerState };
+        `,
+        parser: parsers.BABEL_OLD,
+      }),
+      test({
+        code: `
+          /* @flow */
+          interface AnswerState {
+            foo: string
+          }
+          export type { AnswerState };
+        `,
+        parser: parsers.BABEL_OLD,
+      }),
+      test({
+        code: `
+          /* @flow */
+          type A = string;
+          type B = number;
+          export type { A, B };
+        `,
+        parser: parsers.BABEL_OLD,
+        options: [{ target: 'any' }],
+      }),
+      test({
+        code: `export type { A, B } from './other';`,
+        parser: parsers.BABEL_OLD,
+        options: [{ target: 'any' }],
+      }),
+    ],
+    invalid: [
+      test({
+        code: `
+          /* @flow */
+          const answer = { foo: '' };
+          export { answer };
+        `,
+        parser: parsers.BABEL_OLD,
+        errors: [{
+          type: 'ExportSpecifier',
+          message: SINGLE_EXPORT_ERROR_MESSAGE,
+        }],
+      }),
+      test({
+        code: `
+          /* @flow */
+          export const answer = { foo: '' };
+        `,
+        parser: parsers.BABEL_OLD,
+        options: [{ target: 'any' }],
+        errors: [{
+          type: 'ExportNamedDeclaration',
+          message: ANY_EXPORT_ERROR_MESSAGE,
+        }],
+      }),
+    ],
+  });
+});
+
 context('TypeScript', function () {
   getNonDefaultParsers().forEach((parser) => {
     const parserConfig = {
@@ -377,4 +505,34 @@ context('TypeScript', function () {
       invalid: [],
     });
   });
+
+  if (parsers.TS_NEW) {
+    ruleTester.run('prefer-default-export', rule, {
+      valid: [].concat(
+        tsVersionSatisfies('>= 4.5') && typescriptEslintParserSatisfies('>= 5.7.0') ? test({
+          code: `
+            type A = string;
+            export { type A };
+          `,
+          parser: parsers.TS_NEW,
+          parserOptions: { ecmaVersion: 2020 },
+        }) : [],
+        tsVersionSatisfies('>= 3.8') ? test({
+          code: `
+            type A = string;
+            type B = number;
+            export type { A, B };
+          `,
+          parser: parsers.TS_NEW,
+          options: [{ target: 'any' }],
+        }) : [],
+        tsVersionSatisfies('>= 3.8') ? test({
+          code: `export type { A } from './other';`,
+          parser: parsers.TS_NEW,
+          options: [{ target: 'any' }],
+        }) : [],
+      ),
+      invalid: [],
+    });
+  }
 });

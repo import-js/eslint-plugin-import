@@ -56,6 +56,12 @@ module.exports = {
       },
 
       ExportSpecifier(node) {
+        if (node.exportKind === 'type' || node.parent.exportKind === 'type') {
+          specifierExportCount++;
+          hasTypeExport = true;
+          return;
+        }
+
         if ((node.exported.name || node.exported.value) === 'default') {
           hasDefaultExport = true;
         } else {
